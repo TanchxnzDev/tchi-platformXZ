@@ -1,0 +1,44 @@
+# TCHI staging (tchi.tspi-th.com) — on the VPS at /opt/tchi-dev-db
+# Separate from the herbline / tspi production stacks.
+#   app-src/  = code uploaded from the repo (git archive)
+#   .env      = POSTGRES_* (db)      web.env = app settings (DATABASE_URL, LINE ...)
+name: tchi-dev
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: tchi_dev_postgres
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Asia/Bangkok
+    ports:
+      - "127.0.0.1:5433:5432"   # localhost only - reach it through an SSH tunnel
+    volumes:
+      - tchi_dev_pgdata:/var/lib/postgresql/data
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tchi -d tchi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: ./app-src
+    image: tchi-web:current
+    container_name: tchi_web
+    restart: unless-stopped
+    env_file: web.env
+    environment:
+      TZ: Asia/Bangkok
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [default, edge]   # edge = shared with tspi_nginx only
+    mem_limit: 512m
+
+volumes:
+  tchi_dev_pgdata:
+
+networks:
+  edge:
+    name: tchi_edge
