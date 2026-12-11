@@ -50,8 +50,25 @@ python -m uv run alembic check                # เช็คว่า models ก
 python -m uv run alembic downgrade -1         # ถอยกลับ 1 เวอร์ชัน
 ```
 
+## ฐานข้อมูลสำหรับพัฒนา (บน VPS)
+- PostgreSQL 17 ใน Docker ที่ `/opt/tchi-dev-db/` บน VPS (compose project `tchi-dev`, container `tchi_dev_postgres`)
+- **แยกขาดจากระบบอื่นบน VPS** (herbline, tspi): โฟลเดอร์/network/volume ของตัวเอง, จำกัด RAM 512MB
+- เปิดพอร์ตเฉพาะ `127.0.0.1:5433` บน VPS — **ไม่เปิดสู่อินเทอร์เน็ต** ต้องเข้าผ่าน SSH tunnel
+- รหัสผ่านสุ่มอยู่ใน `/opt/tchi-dev-db/.env` (สิทธิ์ 600) และ `DATABASE_URL` ใน `.env` ของเครื่อง dev เท่านั้น
+- สำเนา compose (ไม่มีรหัส) อยู่ที่ `deploy/dev-db/docker-compose.yml`
+
+เปิด tunnel ก่อนใช้ DB ทุกครั้ง (ค้างหน้าต่างไว้):
+```powershell
+ssh -N -L 5433:127.0.0.1:5433 root@213.190.4.203
+```
+
+## ผลทดสอบบน PostgreSQL จริง (2026-12-11)
+- `alembic upgrade head` สำเร็จ → 16 ตาราง
+- `alembic check` → "No new upgrade operations detected" (models ตรงกับ DB)
+- `downgrade base` แล้ว `upgrade head` ใหม่ได้
+- ทดสอบใน transaction แล้ว rollback: CHECK คะแนน > 10 ถูกปฏิเสธ, tier ค่าแปลกถูกปฏิเสธ, ค่าปกติบันทึกได้, `created_at` เป็นเวลา +07, ค่า default (`extra = {}`, `status = draft`) ทำงาน
+
 ## จุดที่ต้องระวัง
-- **migration แรกยังไม่ได้รันบน PostgreSQL จริง** — เครื่อง dev ยังไม่มี PostgreSQL; ตรวจได้แค่ระดับ SQL (โหมด `--sql`)
 - migration แรกสร้างโดยให้ Alembic เทียบ models กับฐานข้อมูลว่าง แล้วนำโค้ดที่ได้มาใส่ไฟล์ — migration ถัดไปให้ใช้ `alembic revision --autogenerate` กับ DB จริงตามปกติ แล้ว **อ่านทุกบรรทัดก่อนรัน**
 - `alembic.ini` ต้องเป็นตัวอักษรอังกฤษล้วน — Windows อ่านไฟล์นี้ด้วย encoding cp1252 ใส่ภาษาไทยแล้ว error
 - การเข้ารหัส/HMAC เลขบัตรจริงจะเขียนใน Phase ลงทะเบียน (ต้องเพิ่ม key ใน `.env`)

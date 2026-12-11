@@ -1,0 +1,22 @@
+# TCHI dev database (separate from herbline / tspi production stacks)
+name: tchi-dev
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: tchi_dev_postgres
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: Asia/Bangkok
+    ports:
+      - "127.0.0.1:5433:5432"   # localhost only - reach it through an SSH tunnel
+    volumes:
+      - tchi_dev_pgdata:/var/lib/postgresql/data
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tchi -d tchi"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+volumes:
+  tchi_dev_pgdata:
