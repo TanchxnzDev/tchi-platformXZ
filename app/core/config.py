@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     app_env: Literal["dev", "prod"] = "dev"
     app_name: str = "TCHI"
 
+    # เช่น postgresql+asyncpg://tchi:รหัส@localhost:5432/tchi — ไม่มีค่า default เพราะมีรหัสผ่าน
+    database_url: str | None = None
+
     # ลิงก์เพิ่มเพื่อน LINE OA (เช่น https://lin.ee/xxxx) — ยังไม่ตั้งค่า ปุ่มจะชี้ไปที่ส่วน "ติดต่อ"
     line_add_friend_url: str = "#contact"
 
