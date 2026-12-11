@@ -1,0 +1,33 @@
+{% extends "admin/base.html" %}
+
+{% block admin_content %}
+<section class="tchi-login-wrap">
+    <div class="card tchi-card tchi-login-card">
+        <div class="card-body p-4 p-sm-5">
+            <h1 class="h3 fw-semibold mb-1">เข้าสู่ระบบ</h1>
+            <p class="text-body-secondary mb-4">สำหรับเจ้าหน้าที่คลินิกเท่านั้น</p>
+
+            {% if error %}
+            <div class="alert alert-danger py-2" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" action="/admin/login" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="next" value="{{ next }}">
+                <div class="mb-3">
+                    <label for="username" class="form-label">ชื่อผู้ใช้</label>
+                    <input type="text" class="form-control form-control-lg" id="username" name="username"
+                           value="{{ username }}" autocomplete="username" autocapitalize="none" maxlength="50" required autofocus>
+                </div>
+                <div class="mb-4">
+                    <label for="password" class="form-label">รหัสผ่าน</label>
+                    <input type="password" class="form-control form-control-lg" id="password" name="password"
+                           autocomplete="current-password" maxlength="200" required>
+                </div>
+                <button type="submit" class="btn btn-tchi-dark btn-pill btn-lg w-100">เข้าสู่ระบบ</button>
+            </form>
+        </div>
+    </div>
+    <p class="text-center small text-body-secondary mt-4"><a href="/" class="link-secondary">← กลับหน้าแรก</a></p>
+</section>
+{% endblock %}

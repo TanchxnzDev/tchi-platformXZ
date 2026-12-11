@@ -37,4 +37,7 @@ async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
+    if request.url.path.startswith("/admin"):
+        # หน้าแอดมินมีข้อมูลคนไข้ → ห้ามเบราว์เซอร์/proxy เก็บ cache
+        response.headers["Cache-Control"] = "no-store"
     return response

@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+
+{% block admin_content %}
+<section class="tchi-login-wrap">
+    <div class="card tchi-card tchi-login-card text-center">
+        <div class="card-body p-5">
+            <div class="display-6 fw-semibold mb-2">{{ status_code }}</div>
+            <p class="mb-4">{{ message }}</p>
+            <a href="/admin" class="btn btn-tchi-dark btn-pill">กลับหน้าหลัก</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

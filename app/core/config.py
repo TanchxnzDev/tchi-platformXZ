@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     # เช่น postgresql+asyncpg://tchi:รหัส@localhost:5432/tchi — ไม่มีค่า default เพราะมีรหัสผ่าน
     database_url: str | None = None
 
+    # --- หลังบ้าน: session / การล็อกบัญชี ---
+    # Secure cookie: เบราว์เซอร์ส่ง cookie เฉพาะ https (localhost ถือว่าปลอดภัย จึงใช้ได้ตอน dev)
+    session_cookie_secure: bool = True
+    session_idle_minutes: int = 30       # ไม่ใช้งานเกินนี้ → ต้อง login ใหม่
+    session_max_hours: int = 12          # อายุสูงสุดของ session แม้ใช้งานต่อเนื่อง
+    login_max_failures: int = 5          # ใส่รหัสผิดติดกันกี่ครั้งถึงล็อก
+    login_lock_minutes: int = 15
+
     # ลิงก์เพิ่มเพื่อน LINE OA (เช่น https://lin.ee/xxxx) — ยังไม่ตั้งค่า ปุ่มจะชี้ไปที่ส่วน "ติดต่อ"
     line_add_friend_url: str = "#contact"
 

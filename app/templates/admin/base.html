@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<nav class="navbar tchi-navbar tchi-admin-nav sticky-top" aria-label="เมนูแอดมิน">
+    <div class="container-fluid px-3 px-lg-4">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" href="/admin">
+            <span class="tchi-logo">{{ icon("leaf", 20) }}</span> TCHI <span class="badge text-bg-light fw-normal">Admin</span>
+        </a>
+        {% if staff %}
+        <div class="d-flex align-items-center gap-3">
+            <span class="d-none d-sm-inline small text-body-secondary">{{ icon("user", 18) }} {{ staff.display_name }} · {{ staff.role.value }}</span>
+            <form method="post" action="/admin/logout" class="m-0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-outline-dark btn-pill btn-sm">ออกจากระบบ</button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</nav>
+<main class="tchi-admin-main">
+    {% block admin_content %}{% endblock %}
+</main>
+{% endblock %}

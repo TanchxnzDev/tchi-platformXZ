@@ -1,0 +1,41 @@
+{% extends "admin/base.html" %}
+{% from "components/icons.html" import icon %}
+
+{% block admin_content %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+    <div class="mb-4">
+        <h1 class="h3 fw-semibold mb-1">สวัสดี {{ staff.display_name }}</h1>
+        <p class="text-body-secondary mb-0">ภาพรวมระบบ TCHI</p>
+    </div>
+
+    <div class="row g-3 mb-4">
+        {% set cards = [
+            ("user", "คนไข้ที่ลงทะเบียน", stats.patients),
+            ("line", "บัญชี LINE", stats.line_accounts),
+            ("leaf", "สมุนไพรในคลัง", stats.products),
+            ("chart", "แกนสุขภาพ", stats.axes),
+        ] %}
+        {% for ic, label, value in cards %}
+        <div class="col-6 col-lg-3">
+            <div class="card tchi-card h-100">
+                <div class="card-body p-4">
+                    <span class="tchi-chip tchi-chip-green mb-3">{{ icon(ic) }}</span>
+                    <div class="tchi-stat-value">{{ value }}</div>
+                    <div class="small text-body-secondary">{{ label }}</div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card tchi-card">
+        <div class="card-body p-4">
+            <h2 class="h6 fw-semibold mb-2">กำลังพัฒนา</h2>
+            <p class="text-body-secondary small mb-0">
+                รายชื่อคนไข้ กล่องแชท ผลวิเคราะห์ และข้อความตั้งเวลา จะเพิ่มใน Phase ถัดไป ·
+                คลังความรู้: {{ stats.domains }} โดเมน, {{ stats.axes }} แกน, {{ stats.products }} สมุนไพร
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

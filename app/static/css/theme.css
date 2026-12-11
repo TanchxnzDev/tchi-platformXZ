@@ -301,3 +301,12 @@ h1, h2, h3, h4, h5, h6 { line-height: 1.35; letter-spacing: -.01em; }
     .tchi-float { animation: none; }
     .tchi-card, .tchi-card:hover { transition: none; transform: none; }
 }
+
+/* ==========================================================================
+   หลังบ้าน (Admin)
+   ========================================================================== */
+.tchi-admin-nav { border-bottom: 1px solid rgba(0, 0, 0, .06); }
+.tchi-admin-main { min-height: calc(100vh - 64px); background: var(--tchi-bg); }
+.tchi-login-wrap { padding: 4rem 1rem; max-width: 460px; margin: 0 auto; }
+.tchi-login-card:hover { transform: none; } /* การ์ดฟอร์มไม่ต้องขยับตอน hover */
+.form-control-lg { border-radius: 14px; }

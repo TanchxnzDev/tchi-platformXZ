@@ -6,7 +6,7 @@ from app.models.knowledge import Axis, AxisProductLink, Domain, Product, SubAxis
 from app.models.logs import AiCallLog, AuditLog
 from app.models.messaging import ChatMessage, ScheduledMessage
 from app.models.patient import IntakeRecord, LineAccount, Patient
-from app.models.staff import StaffUser
+from app.models.staff import StaffSession, StaffUser
 
 __all__ = [
     "AiCallLog",
@@ -24,6 +24,7 @@ __all__ = [
     "Patient",
     "Product",
     "ScheduledMessage",
+    "StaffSession",
     "StaffUser",
     "SubAxis",
 ]

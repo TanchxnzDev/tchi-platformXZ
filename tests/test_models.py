@@ -11,6 +11,7 @@ from app.models import Base
 
 EXPECTED_TABLES = {
     "staff_users",
+    "staff_sessions",
     "patients",
     "line_accounts",
     "intake_records",
