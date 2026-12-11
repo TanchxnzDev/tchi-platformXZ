@@ -29,3 +29,4 @@ Thumbs.db
 # --- คลังความรู้ของคลินิก (ข้อมูลภายใน — repo เป็น public ห้ามขึ้น Git) ---
 knowledge/source/
 knowledge/reports/
+knowledge/curation/
