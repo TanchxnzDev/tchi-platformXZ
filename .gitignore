@@ -25,3 +25,7 @@ bootstrap-5.3.8-dist/
 .idea/
 Thumbs.db
 .DS_Store
+
+# --- คลังความรู้ของคลินิก (ข้อมูลภายใน — repo เป็น public ห้ามขึ้น Git) ---
+knowledge/source/
+knowledge/reports/

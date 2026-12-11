@@ -59,7 +59,7 @@ python -m uv run alembic downgrade -1         # ถอยกลับ 1 เว�
 
 เปิด tunnel ก่อนใช้ DB ทุกครั้ง (ค้างหน้าต่างไว้):
 ```powershell
-ssh -N -L 5433:127.0.0.1:5433 root@213.190.4.203
+ssh -N -L 5433:127.0.0.1:5433 <user>@<VPS_IP>
 ```
 
 ## ผลทดสอบบน PostgreSQL จริง (2026-12-11)

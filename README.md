@@ -23,7 +23,7 @@ python -m uv run uvicorn app.main:app --reload
 PostgreSQL สำหรับพัฒนาอยู่บน VPS (ดู [docs/modules/database.md](docs/modules/database.md)) — เปิด SSH tunnel ค้างไว้ก่อน:
 
 ```powershell
-ssh -N -L 5433:127.0.0.1:5433 root@213.190.4.203
+ssh -N -L 5433:127.0.0.1:5433 <user>@<VPS_IP>
 ```
 แล้วตั้ง `DATABASE_URL` ใน `.env` และสร้างตาราง:
 ```powershell
