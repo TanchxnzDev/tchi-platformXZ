@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tchi-dev",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uv", "run", "uvicorn", "app.main:app", "--reload", "--port", "8000"],
+      "port": 8000
+    }
+  ]
+}

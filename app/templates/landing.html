@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{# Phase 0: หน้าทดสอบว่า Bootstrap + theme โหลดจากไฟล์ local ได้
+   Phase 1 จะเปลี่ยนเป็น Landing Page จริง 7 ส่วนตาม PLAN.md #}
+
+{% block content %}
+<nav class="navbar tchi-navbar sticky-top">
+    <div class="container">
+        <span class="navbar-brand fw-semibold">TCHI</span>
+        <a href="#" class="btn btn-tchi-dark btn-pill">เพิ่มเพื่อน LINE</a>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <section class="text-center py-5 tchi-reveal">
+        <h1 class="display-5 fw-semibold mb-3">ดูแลสุขภาพองค์รวม<br>เริ่มต้นได้ใน LINE</h1>
+        <p class="lead text-body-secondary mb-4">หน้าทดสอบ Phase 0 — ถ้าเห็นปุ่มทรงแคปซูลและการ์ดมุมโค้งด้านล่าง แปลว่า Bootstrap โหลดจากไฟล์ของเราเองสำเร็จ</p>
+        <div class="d-flex gap-2 justify-content-center flex-wrap">
+            <a href="#" class="btn btn-tchi-dark btn-pill btn-lg">เพิ่มเพื่อน LINE</a>
+            <a href="#how" class="btn btn-outline-secondary btn-pill btn-lg">ทำงานอย่างไร</a>
+        </div>
+    </section>
+
+    <section id="how" class="row g-4 py-4">
+        {% for step in ["เพิ่มเพื่อน LINE", "คุยกับน้องฟ้า และลงทะเบียน", "รับผลวิเคราะห์และคำแนะนำ"] %}
+        <div class="col-md-4 tchi-reveal">
+            <div class="card tchi-card h-100">
+                <div class="card-body p-4">
+                    <div class="tchi-step mb-3">{{ loop.index }}</div>
+                    <h2 class="h5 mb-0">{{ step }}</h2>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </section>
+</main>
+{% endblock %}

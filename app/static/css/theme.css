@@ -1,0 +1,96 @@
+/* ==========================================================================
+   TCHI theme — ปรับหน้าตา Bootstrap 5.3 ผ่าน CSS variables
+   กติกา: ห้ามแก้ไฟล์ bootstrap.min.css โดยตรง ให้ override ที่นี่เท่านั้น
+   ========================================================================== */
+
+:root {
+    /* --- Design tokens ของ TCHI (สีแบรนด์ยังเป็นค่าร่าง) --- */
+    --tchi-primary: #1f6f5c;
+    --tchi-dark: #18181b;
+    --tchi-muted: #71717a;
+    --tchi-bg: #fafafa;
+    --tchi-radius-lg: 20px;
+    --tchi-radius-pill: 999px;
+    --tchi-shadow: 0 4px 24px rgba(0, 0, 0, .06);
+
+    /* --- ส่งค่าเข้า Bootstrap --- */
+    --bs-body-bg: var(--tchi-bg);
+    --bs-body-color: var(--tchi-dark);
+    --bs-primary: var(--tchi-primary);
+    --bs-primary-rgb: 31, 111, 92;
+    --bs-link-color: var(--tchi-primary);
+    --bs-link-color-rgb: 31, 111, 92;
+
+    /* ฟอนต์ระบบ (ไม่ต้องโหลดไฟล์): Windows / iOS-Mac / Android / สำรอง */
+    --bs-body-font-family: system-ui, -apple-system, "Segoe UI", "Leelawadee UI", "Thonburi",
+        "Noto Sans Thai", "Sukhumvit Set", sans-serif;
+    /* ตัวใหญ่ อ่านง่ายสำหรับผู้สูงอายุ */
+    --bs-body-font-size: 1.0625rem; /* 17px */
+    --bs-body-line-height: 1.7;
+}
+
+/* --- Navbar ติดบน โปร่งแสง --- */
+.tchi-navbar {
+    background-color: rgba(255, 255, 255, .75);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+/* --- ปุ่มทรงแคปซูล --- */
+.btn-pill {
+    border-radius: var(--tchi-radius-pill);
+    padding-inline: 1.5rem;
+    min-height: 48px; /* ปุ่มใหญ่พอสำหรับนิ้ว */
+    display: inline-flex;
+    align-items: center;
+}
+
+.btn-tchi-dark {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: var(--tchi-dark);
+    --bs-btn-border-color: var(--tchi-dark);
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #000;
+    --bs-btn-hover-border-color: #000;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #000;
+}
+
+/* --- การ์ดมุมโค้ง เงานุ่ม --- */
+.tchi-card {
+    border: 0;
+    border-radius: var(--tchi-radius-lg);
+    box-shadow: var(--tchi-shadow);
+}
+
+.tchi-step {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--tchi-primary);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* --- เลื่อนแล้วค่อยๆ โผล่ (ทำงานคู่กับ static/js/app.js) --- */
+.tchi-reveal {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity .6s ease, transform .6s ease;
+}
+
+.tchi-reveal.is-visible {
+    opacity: 1;
+    transform: none;
+}
+
+/* ผู้ใช้ที่ตั้งค่า "ลดการเคลื่อนไหว" ในเครื่อง → ไม่ทำ animation */
+@media (prefers-reduced-motion: reduce) {
+    .tchi-reveal {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+}

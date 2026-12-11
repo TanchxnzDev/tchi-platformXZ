@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{{ page_title | default("TCHI") }}{% endblock %}</title>
+
+    {# ไฟล์ทั้งหมดมาจากเซิร์ฟเวอร์เราเอง — ไม่มี CDN #}
+    <link rel="stylesheet" href="{{ url_for('static', path='vendor/bootstrap/css/bootstrap.min.css').path }}">
+    <link rel="stylesheet" href="{{ url_for('static', path='css/theme.css').path }}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% block content %}{% endblock %}
+
+    <script src="{{ url_for('static', path='vendor/bootstrap/js/bootstrap.bundle.min.js').path }}"></script>
+    <script src="{{ url_for('static', path='js/app.js').path }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,27 @@
+# --- Secrets (ห้าม commit เด็ดขาด — กฎ 4.2) ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# --- ข้อมูล runtime (มีข้อมูลคนไข้ได้ — ห้ามเข้า Git) ---
+logs/
+uploads/
+*.log
+
+# --- ต้นฉบับ Bootstrap ที่ยังไม่ได้ย้าย (ใช้ตัวใน app/static/vendor/ แทน) ---
+bootstrap-5.3.8-dist/
+
+# --- Editor / OS ---
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

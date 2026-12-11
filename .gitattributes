@@ -1,0 +1,5 @@
+# เก็บไฟล์ใน Git เป็น LF เสมอ (VPS เป็น Linux) — กันปัญหาบรรทัด CRLF ตอน deploy
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
