@@ -1,37 +1,252 @@
 {% extends "base.html" %}
+{% from "components/icons.html" import icon %}
 
-{# Phase 0: หน้าทดสอบว่า Bootstrap + theme โหลดจากไฟล์ local ได้
-   Phase 1 จะเปลี่ยนเป็น Landing Page จริง 7 ส่วนตาม PLAN.md #}
+{# Landing Page — 7 ส่วนตาม PLAN.md หัวข้อ 4
+   กติกา CSP: ห้ามใช้ style="" หรือ <script> inline → ใช้ class ใน theme.css / ไฟล์ app.js #}
 
 {% block content %}
-<nav class="navbar tchi-navbar sticky-top">
+
+{# ---------- Navbar ---------- #}
+<nav class="navbar navbar-expand-lg tchi-navbar sticky-top" aria-label="เมนูหลัก">
     <div class="container">
-        <span class="navbar-brand fw-semibold">TCHI</span>
-        <a href="#" class="btn btn-tchi-dark btn-pill">เพิ่มเพื่อน LINE</a>
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-semibold" href="#top">
+            <span class="tchi-logo">{{ icon("leaf", 20) }}</span> TCHI
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="เปิดเมนู">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav mx-auto gap-lg-2">
+                <li class="nav-item"><a class="nav-link" href="#how">ทำงานอย่างไร</a></li>
+                <li class="nav-item"><a class="nav-link" href="#domains">39 แกนสุขภาพ</a></li>
+                <li class="nav-item"><a class="nav-link" href="#sample">ตัวอย่างผล</a></li>
+                <li class="nav-item"><a class="nav-link" href="#contact">ติดต่อ</a></li>
+            </ul>
+            <a href="{{ line_url }}" class="btn btn-line btn-pill my-2 my-lg-0">{{ icon("line", 20) }}<span class="ms-2">เพิ่มเพื่อน LINE</span></a>
+        </div>
     </div>
 </nav>
 
-<main class="container py-5">
-    <section class="text-center py-5 tchi-reveal">
-        <h1 class="display-5 fw-semibold mb-3">ดูแลสุขภาพองค์รวม<br>เริ่มต้นได้ใน LINE</h1>
-        <p class="lead text-body-secondary mb-4">หน้าทดสอบ Phase 0 — ถ้าเห็นปุ่มทรงแคปซูลและการ์ดมุมโค้งด้านล่าง แปลว่า Bootstrap โหลดจากไฟล์ของเราเองสำเร็จ</p>
-        <div class="d-flex gap-2 justify-content-center flex-wrap">
-            <a href="#" class="btn btn-tchi-dark btn-pill btn-lg">เพิ่มเพื่อน LINE</a>
-            <a href="#how" class="btn btn-outline-secondary btn-pill btn-lg">ทำงานอย่างไร</a>
-        </div>
-    </section>
+<main id="top">
 
-    <section id="how" class="row g-4 py-4">
-        {% for step in ["เพิ่มเพื่อน LINE", "คุยกับน้องฟ้า และลงทะเบียน", "รับผลวิเคราะห์และคำแนะนำ"] %}
-        <div class="col-md-4 tchi-reveal">
-            <div class="card tchi-card h-100">
-                <div class="card-body p-4">
-                    <div class="tchi-step mb-3">{{ loop.index }}</div>
-                    <h2 class="h5 mb-0">{{ step }}</h2>
+{# ---------- 1. Hero + การ์ดลอย ---------- #}
+<section class="tchi-hero">
+    {# การ์ดลอยรอบหัวข้อ — แสดงเฉพาะจอใหญ่ (จอเล็กจะแสดงแถวด้านล่างหัวข้อแทน) #}
+    <div class="tchi-float-layer d-none d-lg-block" aria-hidden="true">
+        <div class="tchi-float tchi-float-1">
+            <div class="tchi-mini-card">
+                <div class="d-flex align-items-center gap-2 mb-2"><span class="tchi-chip tchi-chip-green">{{ icon("chat", 18) }}</span><strong>น้องฟ้า</strong></div>
+                <p class="mb-0 small">สวัสดีค่ะ วันนี้นอนหลับเป็นอย่างไรบ้างคะ?</p>
+            </div>
+        </div>
+        <div class="tchi-float tchi-float-2">
+            <div class="tchi-mini-card">
+                <div class="small text-body-secondary mb-1">Gut Barrier</div>
+                <div class="progress tchi-progress" role="presentation"><div class="progress-bar tchi-w-90"></div></div>
+                <div class="small text-body-secondary mt-2 mb-1">Inflammatory Load</div>
+                <div class="progress tchi-progress" role="presentation"><div class="progress-bar tchi-w-80"></div></div>
+            </div>
+        </div>
+        <div class="tchi-float tchi-float-3">
+            <div class="tchi-mini-card tchi-mini-card-green text-center">
+                <div class="display-6 fw-semibold">39</div>
+                <div class="small">แกนชีวภาพ</div>
+            </div>
+        </div>
+        <div class="tchi-float tchi-float-4">
+            <div class="tchi-mini-card d-flex align-items-center gap-2">
+                <span class="tchi-chip">{{ icon("leaf", 18) }}</span><span class="small fw-semibold">คลังข้อมูลสมุนไพร</span>
+            </div>
+        </div>
+        <div class="tchi-float tchi-float-5">
+            <div class="tchi-mini-card d-flex align-items-center gap-2">
+                <span class="tchi-chip">{{ icon("moon", 18) }}</span><span class="small">การนอน · ความเครียด</span>
+            </div>
+        </div>
+        <div class="tchi-float tchi-float-6">
+            <div class="tchi-mini-card d-flex align-items-center gap-2">
+                <span class="tchi-chip tchi-chip-green">{{ icon("calendar", 18) }}</span><span class="small">ติดตามอาการอีก 7 วัน</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="container position-relative text-center">
+        <h1 class="tchi-hero-title tchi-reveal">ดูแลสุขภาพองค์รวม<br><span class="tchi-highlight">ง่ายๆ</span> ผ่าน LINE</h1>
+        <p class="tchi-hero-lead tchi-reveal">ประเมินสุขภาพครบ 39 แกนชีวภาพ คุยกับผู้ช่วย "น้องฟ้า" และรับคำแนะนำจากทีมคลินิก โดยไม่ต้องติดตั้งแอปเพิ่ม</p>
+        <div class="d-flex gap-2 justify-content-center flex-wrap tchi-reveal">
+            <a href="{{ line_url }}" class="btn btn-line btn-pill btn-lg">{{ icon("line", 22) }}<span class="ms-2">เพิ่มเพื่อน LINE ปรึกษาน้องฟ้า</span></a>
+            <a href="#how" class="btn btn-outline-dark btn-pill btn-lg">ทำงานอย่างไร</a>
+        </div>
+
+        <ul class="tchi-stats list-unstyled tchi-reveal">
+            {% for s in stats %}
+            <li><span class="tchi-stat-value">{{ s.value }}</span><span class="tchi-stat-label">{{ s.label }}</span></li>
+            {% endfor %}
+        </ul>
+
+        {# จอเล็ก: การ์ดเลื่อนแนวนอนแทนการ์ดลอย #}
+        <div class="tchi-hero-strip d-lg-none" aria-hidden="true">
+            <div class="tchi-mini-card"><strong class="d-block mb-1">น้องฟ้า</strong><span class="small">สวัสดีค่ะ วันนี้นอนหลับเป็นอย่างไรบ้างคะ?</span></div>
+            <div class="tchi-mini-card tchi-mini-card-green text-center"><div class="h3 mb-0 fw-semibold">39</div><div class="small">แกนชีวภาพ</div></div>
+            <div class="tchi-mini-card"><span class="small">ติดตามอาการอีก 7 วัน</span></div>
+        </div>
+
+        <a href="#how" class="tchi-scroll-hint d-none d-lg-inline-flex" aria-label="เลื่อนลง">เลื่อนลง {{ icon("arrow-down", 16) }}</a>
+    </div>
+</section>
+
+{# ---------- 2. ทำงานอย่างไร ---------- #}
+<section id="how" class="tchi-section">
+    <div class="container">
+        <div class="tchi-section-head tchi-reveal">
+            <span class="tchi-eyebrow">ขั้นตอน</span>
+            <h2>เริ่มต้นได้ใน 3 ขั้นตอน</h2>
+            <p>ทุกอย่างอยู่ใน LINE ที่คุณใช้อยู่ทุกวัน</p>
+        </div>
+        <div class="row g-4">
+            {% for step in steps %}
+            <div class="col-md-4 tchi-reveal">
+                <div class="card tchi-card h-100">
+                    <div class="card-body p-4">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <span class="tchi-step">{{ loop.index }}</span>
+                            <span class="tchi-chip">{{ icon(step.icon) }}</span>
+                        </div>
+                        <h3 class="h5">{{ step.title }}</h3>
+                        <p class="text-body-secondary mb-0">{{ step.text }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{# ---------- 3. TSPI 10 โดเมน / 39 แกน ---------- #}
+<section id="domains" class="tchi-section tchi-section-alt">
+    <div class="container">
+        <div class="tchi-section-head tchi-reveal">
+            <span class="tchi-eyebrow">TSPI Framework</span>
+            <h2>มองสุขภาพครบ 10 โดเมน 39 แกน</h2>
+            <p>แทนที่จะดูแค่อาการเดียว เราดูว่าระบบไหนในร่างกายควรได้รับการดูแลก่อน</p>
+        </div>
+        <div class="row g-3">
+            {% for d in domains %}
+            <div class="col-6 col-md-4 col-lg tchi-domain-col tchi-reveal">
+                <div class="tchi-domain h-100">
+                    <span class="tchi-chip">{{ icon(d.icon) }}</span>
+                    <div class="tchi-domain-no">โดเมน {{ d.no }}</div>
+                    <div class="tchi-domain-th">{{ d.th }}</div>
+                    <div class="tchi-domain-en">{{ d.en }}</div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{# ---------- 4. แนวทางการดูแล ---------- #}
+<section class="tchi-section">
+    <div class="container">
+        <div class="tchi-section-head tchi-reveal">
+            <span class="tchi-eyebrow">แนวทาง</span>
+            <h2>AI ช่วยวิเคราะห์ ทีมคลินิกดูแลต่อ</h2>
+        </div>
+        <div class="row g-4">
+            {% for a in approach %}
+            <div class="col-sm-6 col-lg-3 tchi-reveal">
+                <div class="card tchi-card h-100">
+                    <div class="card-body p-4">
+                        <span class="tchi-chip tchi-chip-green mb-3">{{ icon(a.icon) }}</span>
+                        <h3 class="h6 fw-semibold">{{ a.title }}</h3>
+                        <p class="text-body-secondary small mb-0">{{ a.text }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+{# ---------- 5. ตัวอย่างผลวิเคราะห์ (mock หน้าจอ LINE) ---------- #}
+<section id="sample" class="tchi-section tchi-section-alt">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6 tchi-reveal">
+                <span class="tchi-eyebrow">ตัวอย่างผล</span>
+                <h2 class="tchi-h2">ผลวิเคราะห์ส่งตรงถึง LINE</h2>
+                <p class="text-body-secondary">เมื่อซักประวัติครบ ระบบจะสรุปแกนสุขภาพเป็น 3 กลุ่ม แล้วส่งเป็นการ์ดใน LINE ให้อ่านง่าย</p>
+                <ul class="list-unstyled tchi-checklist">
+                    <li>{{ icon("check", 20) }} <span><strong>แกนหลัก</strong> — ควรดูแลเป็นอันดับแรก</span></li>
+                    <li>{{ icon("check", 20) }} <span><strong>แกนรอง</strong> — ควรติดตาม</span></li>
+                    <li>{{ icon("check", 20) }} <span><strong>แกนสนับสนุน</strong> — ดูแลควบคู่กัน</span></li>
+                </ul>
+                <p class="small text-body-secondary mb-0">* ภาพตัวอย่าง ข้อมูลสมมุติ ไม่ใช่ผลของบุคคลจริง</p>
+            </div>
+            <div class="col-lg-6 tchi-reveal">
+                <div class="tchi-phone mx-auto" aria-label="ตัวอย่างหน้าจอ LINE">
+                    <div class="tchi-phone-bar">{{ icon("leaf", 16) }} TCHI · น้องฟ้า</div>
+                    <div class="tchi-phone-body">
+                        <div class="tchi-bubble">ผลวิเคราะห์ของคุณพร้อมแล้วค่ะ 🌿</div>
+                        <div class="tchi-flex">
+                            <div class="tchi-flex-head">
+                                <div class="small opacity-75">สรุปผลประเมิน TSPI</div>
+                                <div class="fw-semibold">คุณตัวอย่าง</div>
+                            </div>
+                            <div class="tchi-flex-body">
+                                <div class="small fw-semibold mb-2">แกนหลัก (ควรดูแลก่อน)</div>
+                                {% for ax in sample.primary %}
+                                <div class="d-flex justify-content-between small"><span>{{ ax.name }}</span><span class="fw-semibold">{{ ax.score }}/10</span></div>
+                                <div class="progress tchi-progress mb-2" role="progressbar" aria-label="{{ ax.name }}" aria-valuenow="{{ ax.score }}" aria-valuemin="0" aria-valuemax="10">
+                                    <div class="progress-bar tchi-w-{{ ax.score * 10 }}"></div>
+                                </div>
+                                {% endfor %}
+                                <div class="tchi-flex-stats">
+                                    <div><strong>{{ sample.secondary_count }}</strong><span>แกนรอง</span></div>
+                                    <div><strong>{{ sample.supporting_count }}</strong><span>แกนสนับสนุน</span></div>
+                                    <div><strong>7 วัน</strong><span>ติดตามครั้งถัดไป</span></div>
+                                </div>
+                            </div>
+                            <div class="tchi-flex-foot">ดูคำแนะนำ</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-        {% endfor %}
-    </section>
+    </div>
+</section>
+
+{# ---------- 6. ติดต่อ ---------- #}
+<section id="contact" class="tchi-section">
+    <div class="container">
+        <div class="tchi-cta tchi-reveal">
+            <div class="row g-4 align-items-center">
+                <div class="col-lg-7">
+                    <h2 class="tchi-h2 text-white">เริ่มดูแลสุขภาพวันนี้</h2>
+                    <p class="opacity-75 mb-4">เพิ่มเพื่อน LINE แล้วน้องฟ้าจะพาคุณลงทะเบียนทีละขั้นตอน</p>
+                    <a href="{{ line_url }}" class="btn btn-line btn-pill btn-lg">{{ icon("line", 22) }}<span class="ms-2">เพิ่มเพื่อน LINE</span></a>
+                </div>
+                <div class="col-lg-5">
+                    <ul class="list-unstyled tchi-contact mb-0">
+                        <li>{{ icon("leaf", 20) }}<span>{{ clinic.name }}</span></li>
+                        <li>{{ icon("pin", 20) }}<span>{{ clinic.address }}</span></li>
+                        <li>{{ icon("clock", 20) }}<span>{{ clinic.hours }}</span></li>
+                        <li>{{ icon("phone", 20) }}<span>{{ clinic.phone }}</span></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
 </main>
+
+{# ---------- 7. Footer ---------- #}
+<footer class="tchi-footer">
+    <div class="container d-flex flex-column flex-md-row justify-content-between gap-2">
+        <span>© 2026 TCHI · {{ clinic.name }}</span>
+        <span>ข้อมูลบนเว็บไซต์นี้ไม่ใช่การวินิจฉัยโรค กรุณาปรึกษาแพทย์ · นโยบายความเป็นส่วนตัว (เร็วๆ นี้)</span>
+    </div>
+</footer>
 {% endblock %}

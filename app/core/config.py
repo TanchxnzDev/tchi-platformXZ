@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     app_env: Literal["dev", "prod"] = "dev"
     app_name: str = "TCHI"
 
+    # ลิงก์เพิ่มเพื่อน LINE OA (เช่น https://lin.ee/xxxx) — ยังไม่ตั้งค่า ปุ่มจะชี้ไปที่ส่วน "ติดต่อ"
+    line_add_friend_url: str = "#contact"
+
     @property
     def is_dev(self) -> bool:
         return self.app_env == "dev"

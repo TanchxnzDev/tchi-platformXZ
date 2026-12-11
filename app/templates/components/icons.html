@@ -1,0 +1,28 @@
+{# ไอคอน SVG แบบเส้น (วาดเอง ไม่ใช้ library) — ใช้: {% from "components/icons.html" import icon %} {{ icon("leaf") }}
+   ใช้ attribute ของ SVG (stroke/fill) ไม่ใช้ style="" เพื่อให้ผ่าน CSP #}
+{% macro icon(name, size=24, cls="") -%}
+<svg class="tchi-icon {{ cls }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{%- if name == "leaf" %}<path d="M5 19c0-8 5-13 14-14 0 9-5 14-13 14"/><path d="M5 19 13 11"/>
+{%- elif name == "shield" %}<path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/><path d="m9 12 2 2 4-4"/>
+{%- elif name == "bolt" %}<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>
+{%- elif name == "dna" %}<path d="M7 3c0 6 10 6 10 12s-10 3-10 6"/><path d="M17 3c0 6-10 6-10 12"/><path d="M9 7h6M9 17h6"/>
+{%- elif name == "heart" %}<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M8 12h2l1-2 2 4 1-2h2"/>
+{%- elif name == "sparkle" %}<path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><path d="m12 8 1.5 2.5L16 12l-2.5 1.5L12 16l-1.5-2.5L8 12l2.5-1.5z"/>
+{%- elif name == "bone" %}<path d="M8 8 16 16"/><circle cx="6.5" cy="6.5" r="2"/><circle cx="9" cy="5" r="1.5"/><circle cx="17.5" cy="17.5" r="2"/><circle cx="19" cy="15" r="1.5"/>
+{%- elif name == "balance" %}<path d="M12 4v16M8 20h8M5 8h14"/><path d="m5 8-2 5a3 3 0 0 0 4 0zM19 8l-2 5a3 3 0 0 0 4 0z"/>
+{%- elif name == "moon" %}<path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"/>
+{%- elif name == "organ" %}<circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/>
+{%- elif name == "chat" %}<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>
+{%- elif name == "chart" %}<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
+{%- elif name == "line" %}<rect x="3" y="4" width="18" height="15" rx="5"/><path d="M8 10v4h2M12 10v4M15 14v-4l2 4v-4"/>
+{%- elif name == "search" %}<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>
+{%- elif name == "user" %}<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>
+{%- elif name == "calendar" %}<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>
+{%- elif name == "pin" %}<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>
+{%- elif name == "clock" %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+{%- elif name == "phone" %}<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>
+{%- elif name == "check" %}<path d="m5 12 5 5 9-10"/>
+{%- elif name == "arrow-down" %}<path d="M12 5v14M6 13l6 6 6-6"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
