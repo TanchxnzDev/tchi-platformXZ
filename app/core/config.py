@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     login_max_failures: int = 5          # ใส่รหัสผิดติดกันกี่ครั้งถึงล็อก
     login_lock_minutes: int = 15
 
+    # --- LINE Messaging API (จาก LINE Developers Console → Messaging API) ---
+    line_channel_secret: str | None = None        # ใช้ตรวจลายเซ็น webhook
+    line_channel_access_token: str | None = None  # ใช้ส่งข้อความ
+    line_api_base: str = "https://api.line.me"
+
     # ลิงก์เพิ่มเพื่อน LINE OA (เช่น https://lin.ee/xxxx) — ยังไม่ตั้งค่า ปุ่มจะชี้ไปที่ส่วน "ติดต่อ"
     line_add_friend_url: str = "#contact"
 

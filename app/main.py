@@ -16,7 +16,8 @@ from app.core.config import get_settings
 from app.core.db import dispose_engine
 from app.core.security_headers import add_security_headers
 from app.core.templating import templates
-from app.routers import admin, landing
+from app.line.client import close_line_client
+from app.routers import admin, landing, line_webhook
 from app.routers.admin_deps import LoginRequired, login_redirect_url
 
 settings = get_settings()
@@ -26,6 +27,7 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
+    await close_line_client()
     await dispose_engine()  # ปิด connection pool ตอนปิดแอป
 
 
@@ -42,6 +44,7 @@ app.middleware("http")(add_security_headers)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(landing.router)
 app.include_router(admin.router)
+app.include_router(line_webhook.router)
 
 
 @app.exception_handler(LoginRequired)

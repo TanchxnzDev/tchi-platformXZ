@@ -13,6 +13,10 @@ from dotenv import dotenv_values
 _env = dotenv_values(Path(__file__).resolve().parent.parent / ".env")
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL") or _env.get("TEST_DATABASE_URL")
 
+# LINE: ใช้ secret ทดสอบ และไม่มี access token จริง → test ไม่มีทางส่งข้อความถึง LINE จริง
+os.environ["LINE_CHANNEL_SECRET"] = "test-channel-secret"
+os.environ["LINE_CHANNEL_ACCESS_TOKEN"] = ""
+
 # ต้องตั้งก่อน import app (app อ่านค่าตอน import) — ห้ามให้ test แตะฐาน dev
 if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
