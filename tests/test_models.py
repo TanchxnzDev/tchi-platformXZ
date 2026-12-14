@@ -10,6 +10,7 @@ from sqlalchemy.schema import CreateTable
 from app.models import Base
 
 EXPECTED_TABLES = {
+    "ai_jobs",
     "staff_users",
     "staff_sessions",
     "patients",

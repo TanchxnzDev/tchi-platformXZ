@@ -15,12 +15,15 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.line.client import LineClient, text_message
 from app.line.events import Event
 from app.line.messages import NOT_READY_TEXT, register_message, welcome_messages
+from app.line.sender import send
 from app.models import ChatMessage, LineAccount
 from app.models.messaging import MessageType, Sender
+from app.services import chat
 
 log = logging.getLogger(__name__)
 
@@ -80,20 +83,37 @@ async def respond_event(db: AsyncSession, event: Event, line: LineClient | None)
     account = await get_or_create_account(db, event.source.user_id)
     if event.type == "follow":
         await fill_profile(account, line)
-        await send_reply(db, account, event.reply_token, welcome_messages(), line)
-    elif event.type == "message":
+        await send(db, account, welcome_messages(), line, reply_token=event.reply_token)
+    elif event.type == "message" and event.message:
         if account.display_name is None:
             await fill_profile(account, line)
+        await answer_message(db, account, event, line)
     elif event.type == "postback":
-        await send_reply(db, account, event.reply_token, [postback_reply(event)], line)
+        await send(db, account, await postback_reply(db, account, event), line, reply_token=event.reply_token)
     elif event.type != "unfollow":
         log.info("ยังไม่รองรับ event type=%s", event.type)
 
 
-def postback_reply(event: Event) -> dict[str, Any]:
+async def answer_message(db: AsyncSession, account: LineAccount, event: Event, line: LineClient | None) -> None:
+    messages, queued = await chat.on_message(
+        db, account, event.message.type, event.message.text or "", event.reply_token
+    )
+    await send(db, account, messages, line, reply_token=event.reply_token, allow_push=True)
+    if queued and line is not None:
+        try:
+            await line.show_loading(account.line_user_id)
+        except Exception as exc:
+            log.info("แสดงสถานะกำลังพิมพ์ไม่ได้: %s", exc)
+
+
+async def postback_reply(db: AsyncSession, account: LineAccount, event: Event) -> list[dict[str, Any]]:
     """ปุ่มใน Rich Menu ส่ง data แบบ "action=register" """
     action = parse_qs((event.postback or {}).get("data", "")).get("action", [""])[0]
-    return register_message() if action == "register" else text_message(NOT_READY_TEXT)
+    if action == "register":
+        return [register_message()]
+    if action == "consult" and get_settings().ai_chat_enabled_for(account.id):
+        return await chat.start_intake(db, account)
+    return [text_message(NOT_READY_TEXT)]
 
 
 async def get_or_create_account(db: AsyncSession, line_user_id: str) -> LineAccount:
@@ -138,33 +158,3 @@ async def fill_profile(account: LineAccount, line: LineClient | None) -> None:
     if profile:
         account.display_name = (profile.get("displayName") or "")[:255] or None
         account.picture_url = (profile.get("pictureUrl") or "")[:1024] or None
-
-
-async def send_reply(
-    db: AsyncSession,
-    account: LineAccount,
-    reply_token: str | None,
-    messages: list[dict[str, Any]],
-    line: LineClient | None,
-) -> None:
-    """ส่งข้อความตอบ + บันทึกลงประวัติแชท (ส่งไม่สำเร็จก็ยังบันทึก DB ส่วนอื่นได้)"""
-    sent = False
-    if line is not None and reply_token:
-        try:
-            await line.reply(reply_token, messages)
-            sent = True
-        except Exception:
-            log.warning("ส่งข้อความตอบไม่สำเร็จ", exc_info=True)
-    for m in messages:
-        db.add(
-            ChatMessage(
-                line_account_id=account.id,
-                sender=Sender.SYSTEM,
-                message_type=MessageType.TEXT if m.get("type") == "text" else MessageType.FLEX,
-                text=m.get("text") or m.get("altText"),
-                payload=None if m.get("type") == "text" else m,
-                is_read_by_staff=True,
-            )
-        )
-    if not sent:
-        log.info("ไม่ได้ส่งข้อความถึงผู้ใช้ (ไม่มี client หรือ reply token)")

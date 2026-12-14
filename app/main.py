@@ -3,6 +3,7 @@
 รันด้วย:  python -m uv run uvicorn app.main:app --reload
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from app.core.db import dispose_engine
 from app.core.security_headers import add_security_headers
 from app.core.templating import templates
 from app.line.client import close_line_client
-from app.routers import admin, landing, line_webhook, register
+from app.routers import admin, ai_worker, landing, line_webhook, register
 from app.routers.admin_deps import LoginRequired, login_redirect_url
 
 settings = get_settings()
@@ -26,7 +27,10 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    sweeper = asyncio.create_task(ai_worker.sweep_forever()) if settings.ai_chat_mode != "off" else None
     yield
+    if sweeper:
+        sweeper.cancel()
     await close_line_client()
     await dispose_engine()  # ปิด connection pool ตอนปิดแอป
 
@@ -46,6 +50,7 @@ app.include_router(landing.router)
 app.include_router(admin.router)
 app.include_router(line_webhook.router)
 app.include_router(register.router)
+app.include_router(ai_worker.router)
 
 
 @app.exception_handler(LoginRequired)

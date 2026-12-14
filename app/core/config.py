@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     citizen_id_encryption_key: SecretStr | None = None  # Fernet key
     citizen_id_hmac_key: SecretStr | None = None        # ข้อความสุ่มยาว ≥ 32 ตัว
 
+    # --- น้องฟ้า (AI บนเครื่องในคลินิก) ---
+    # off = ไม่ตอบแชทเลย, test = ตอบเฉพาะบัญชีใน ai_chat_test_accounts, on = ตอบทุกคน
+    ai_chat_mode: Literal["off", "test", "on"] = "off"
+    ai_chat_test_accounts: str = ""               # id ในตาราง line_accounts คั่นด้วย , เช่น 1,5
+    ai_worker_token: SecretStr | None = None      # ≥ 32 ตัวอักษร ตรงกับ worker/.env บนเครื่อง AI
+
     # ลิงก์เพิ่มเพื่อน LINE OA (เช่น https://lin.ee/xxxx) — ยังไม่ตั้งค่า ปุ่มจะชี้ไปที่ส่วน "ติดต่อ"
     line_add_friend_url: str = "#contact"
 
@@ -55,6 +61,11 @@ class Settings(BaseSettings):
         return all(
             (self.line_login_channel_id, self.liff_id, self.citizen_id_encryption_key, self.citizen_id_hmac_key)
         )
+
+    def ai_chat_enabled_for(self, line_account_id: int) -> bool:
+        if self.ai_chat_mode == "test":
+            return str(line_account_id) in {x.strip() for x in self.ai_chat_test_accounts.split(",")}
+        return self.ai_chat_mode == "on"
 
     @property
     def is_dev(self) -> bool:

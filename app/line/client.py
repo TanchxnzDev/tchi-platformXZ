@@ -63,6 +63,10 @@ class LineClient:
         """ส่งข้อความหาผู้ใช้เมื่อไหร่ก็ได้ (นับโควตาข้อความของ OA)"""
         return await self._post("/v2/bot/message/push", {"to": to, "messages": messages[:5]})
 
+    async def show_loading(self, user_id: str, seconds: int = 30) -> None:
+        """แสดงจุด … ว่ากำลังพิมพ์ (หายเองเมื่อมีข้อความใหม่)"""
+        await self._post("/v2/bot/chat/loading/start", {"chatId": user_id, "loadingSeconds": seconds})
+
     async def get_profile(self, user_id: str) -> dict[str, Any] | None:
         res = await self._client.get(f"/v2/bot/profile/{user_id}")
         if res.status_code == 200:

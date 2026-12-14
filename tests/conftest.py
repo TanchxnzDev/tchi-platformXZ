@@ -21,6 +21,7 @@ os.environ["LINE_CHANNEL_ACCESS_TOKEN"] = ""
 
 # ลงทะเบียน: ค่าทดสอบล้วน (กุญแจสุ่มใหม่ทุกครั้งที่รัน)
 os.environ["LINE_LOGIN_CHANNEL_ID"] = "1234567890"
+os.environ["AI_CHAT_MODE"] = "off"  # test ที่ใช้ AI เปิดเอง
 os.environ["LIFF_ID"] = "1234567890-testtest"
 os.environ["CITIZEN_ID_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 os.environ["CITIZEN_ID_HMAC_KEY"] = secrets.token_urlsafe(32)
