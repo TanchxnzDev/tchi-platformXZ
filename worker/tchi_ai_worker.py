@@ -12,6 +12,7 @@
 """
 
 import argparse
+import http.client
 import json
 import os
 import socket
@@ -23,6 +24,7 @@ from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
 OLLAMA_CHECK_SECONDS = 30
+RESULT_TRIES = 4
 
 
 def log(message: str) -> None:
@@ -47,6 +49,8 @@ class Config:
         self.model = env("OLLAMA_MODEL", "medgemma2:e4b")
         # ตั้งเท่ากับ worker ของ EMR (TSPIN) → Ollama ไม่ต้องโหลดโมเดลใหม่ทุกครั้งที่สลับงาน
         self.num_ctx = int(env("OLLAMA_NUM_CTX", "8192"))
+        # ค้างโมเดลไว้ในการ์ดจอ → ข้อความแรกไม่ต้องรอโหลด ~20 วินาที (โมเดลอื่นต้องการที่ Ollama จะเอาออกให้เอง)
+        self.keep_alive = env("OLLAMA_KEEP_ALIVE", "30m")
         self.poll_seconds = float(env("POLL_SECONDS", "2"))
         self.timeout = float(env("OLLAMA_TIMEOUT", "150"))
         self.worker_id = env("WORKER_ID", socket.gethostname())[:64]
@@ -100,6 +104,7 @@ class Worker:
             "messages": job["messages"],
             "stream": False,
             "think": False,
+            "keep_alive": self.cfg.keep_alive,
             "options": {
                 "temperature": job["temperature"],
                 "num_predict": job["max_tokens"],
@@ -111,7 +116,7 @@ class Worker:
         started = time.monotonic()
         try:
             status, data = http_json(f"{self.cfg.ollama_url}/api/chat", body, self.cfg.timeout)
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, http.client.HTTPException) as exc:
             return {"error": f"ollama: {type(exc).__name__}"}
         if status != 200:
             return {"error": f"ollama: HTTP {status}"}
@@ -127,6 +132,21 @@ class Worker:
         body = {"worker_id": self.cfg.worker_id, **body}
         return http_json(f"{self.cfg.tchi_url}/ai-worker{path}", body, 30, self.cfg.token)
 
+    def deliver(self, job_id: int, result: dict) -> int:
+        """เน็ตสะดุดตอนส่งคำตอบ → ส่งซ้ำ (VPS รับแค่ครั้งแรก ครั้งต่อไปได้ 409 คนไข้จึงไม่ได้ข้อความซ้ำ)"""
+        for attempt in range(1, RESULT_TRIES + 1):
+            try:
+                status, _ = self.post(f"/jobs/{job_id}/result", result)
+                if status < 500:
+                    return status
+            except (OSError, ValueError, http.client.HTTPException):
+                if attempt == RESULT_TRIES:
+                    raise
+                status = 0
+            if attempt < RESULT_TRIES:
+                time.sleep(attempt)
+        return status
+
     def run_once(self) -> bool:
         """คืน True ถ้าได้ทำงาน (จะได้ถามหางานถัดไปทันที)"""
         status, job = self.post("/claim", {})
@@ -135,7 +155,7 @@ class Worker:
         if status != 200:
             raise RuntimeError(f"claim: HTTP {status}")
         result = self.ask(job)
-        status, _ = self.post(f"/jobs/{job['job_id']}/result", result)
+        status = self.deliver(job["job_id"], result)
         log(f"งาน {job['job_id']}: {result.get('error') or str(result['latency_ms']) + ' ms'} → HTTP {status}")
         return True
 
@@ -152,7 +172,7 @@ class Worker:
                 backoff = self.cfg.poll_seconds
                 if not worked:
                     time.sleep(self.cfg.poll_seconds)
-            except (OSError, ValueError, RuntimeError) as exc:
+            except (OSError, ValueError, RuntimeError, http.client.HTTPException) as exc:
                 backoff = min(backoff * 2, 60)
                 log(f"ติดต่อ TCHI ไม่ได้: {exc} — ลองใหม่ใน {backoff:.0f} วินาที")
                 time.sleep(backoff)

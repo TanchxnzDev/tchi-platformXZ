@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
 from app.core.templating import templates
-from app.models import Axis, Domain, LineAccount, Patient, Product, StaffUser
+from app.models import Axis, ChatMessage, Domain, LineAccount, Patient, Product, StaffUser
+from app.models.messaging import Sender
 from app.routers.admin_deps import (
     SESSION_COOKIE,
     clear_session_cookie,
@@ -95,6 +96,7 @@ async def dashboard(
         "domains": await count(Domain),
         "axes": await count(Axis),
         "products": await count(Product, Product.is_active.is_(True)),
+        "unread": await count(ChatMessage, ChatMessage.sender == Sender.PATIENT, ChatMessage.is_read_by_staff.is_(False)),
     }
     token = csrf_token_for(request)
     response = templates.TemplateResponse(

@@ -37,6 +37,44 @@ def is_medication_question(text: str) -> bool:
     return bool(_MEDICATION_QUESTION.search(text) and _ASKING.search(text))
 
 
+_JUST_YES = re.compile(r"(มี(บ้าง|นิดหน่อย|หมด|ทุกอย่าง|หลายอย่าง)?|ใช่|เป็น|ทั้งหมด|ทุกอย่าง|บางอย่าง)?")
+_POLITE = re.compile(r"\s|[.!~]|ค่ะ|คะ|ครับ|คับ|จ้า|จ้ะ|ฮะ")
+
+
+_HAS_PLACE = re.compile(r"ปวด|เจ็บ|บวม|ชา|ผื่น|คัน|แผล|ก้อน|เมื่อย")
+_LIMB = re.compile(r"แขน|ขา|มือ|เท้า|เข่า|ไหล่|ข้อ|สะโพก|น่อง|นิ้ว")
+_SIDE = re.compile(r"ซ้าย|ขวา|ข้าง|ทั้งสอง|ทั้ง 2")
+
+
+def is_grounded(value: object, patient_text: str) -> bool:
+    """คำตอบที่ AI ดึงมาต้องมีอยู่ในข้อความของคนไข้จริง — กันโมเดลเดาแล้วระบบข้ามคำถาม"""
+    said = re.sub(r"\s", "", patient_text)
+    claimed = re.sub(r"\s", "", str(value or ""))
+    if not claimed or any(n not in re.findall(r"\d+", patient_text) for n in re.findall(r"\d+", claimed)):
+        return False
+    if len(claimed) < 4:
+        return claimed in said
+    grams = [claimed[i : i + 3] for i in range(len(claimed) - 2)]
+    return sum(g in said for g in grams) / len(grams) >= 0.7
+
+
+def needs_location(known: dict, patient_text: str) -> bool:
+    if known.get("has_location") is False and not _HAS_PLACE.search(str(known.get("chief_complaint") or "")):
+        return False
+    if not is_grounded(known.get("location"), patient_text):
+        return True
+    return bool(_LIMB.search(known["location"]) and not _SIDE.search(patient_text))
+
+
+def is_question(text: str) -> bool:
+    return bool(_ASKING.search(text))
+
+
+def is_bare_yes(text: str) -> bool:
+    """ตอบว่า "มีค่ะ" โดยไม่บอกว่าอาการไหน"""
+    return bool(_JUST_YES.fullmatch(_POLITE.sub("", text)))
+
+
 def blocked_reason(reply: str, product_names: Iterable[str] = ()) -> str | None:
     """คืนเหตุผลถ้าคำตอบของ AI ห้ามส่ง, None ถ้าส่งได้"""
     if not reply.strip():

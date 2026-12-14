@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+
+{% block admin_content %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+    <p class="mb-2"><a href="/admin" class="link-secondary">← หน้าหลัก</a></p>
+    <h1 class="h3 fw-semibold mb-1">กล่องแชท</h1>
+    <p class="text-body-secondary mb-4">แชทฉุกเฉินและแชทที่ขอคุยกับเจ้าหน้าที่อยู่บนสุด · โหลดหน้าใหม่เพื่อดูข้อความล่าสุด</p>
+
+    {% if chats %}
+    <div class="list-group">
+        {% for c in chats %}
+        <a href="/admin/chats/{{ c.account.id }}" class="list-group-item list-group-item-action d-flex flex-wrap align-items-center gap-2 py-3">
+            <span class="{{ 'fw-semibold' if c.unread else '' }}">{{ c.name }}</span>
+            {% if c.emergency %}<span class="badge text-bg-danger">อาการฉุกเฉิน</span>{% endif %}
+            {% if c.wants_human %}<span class="badge text-bg-warning">ขอคุยกับเจ้าหน้าที่</span>{% endif %}
+            {% if c.unread %}<span class="badge text-bg-dark">{{ c.unread }} ยังไม่อ่าน</span>{% endif %}
+            <span class="ms-auto small text-body-secondary">{{ c.last_at | thai_time }}</span>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-body-secondary">ยังไม่มีข้อความ</p>
+    {% endif %}
+</div>
+{% endblock %}

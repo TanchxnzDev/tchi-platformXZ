@@ -1,0 +1,57 @@
+{% extends "admin/base.html" %}
+
+{% block admin_content %}
+{% set senders = {"patient": "คนไข้", "ai": "น้องฟ้า (AI)", "system": "ข้อความอัตโนมัติ", "staff": "เจ้าหน้าที่"} %}
+{% set kinds = {"image": "ส่งรูปภาพ", "sticker": "ส่งสติกเกอร์"} %}
+<div class="container-fluid px-3 px-lg-4 py-4">
+    <p class="mb-2"><a href="/admin/chats" class="link-secondary">← กล่องแชท</a></p>
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+        <h1 class="h3 fw-semibold mb-0">{{ name }}</h1>
+        {% if not account.patient_id %}<span class="badge text-bg-light">ยังไม่ลงทะเบียน</span>{% endif %}
+        {% if can_mark_read and messages %}
+        <form method="post" action="/admin/chats/{{ account.id }}/read" class="ms-auto">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="up_to_id" value="{{ messages[-1].id }}">
+            <button type="submit" class="btn btn-tchi-dark btn-pill btn-sm">อ่านแล้ว</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5 order-lg-2">
+            <h2 class="h6 fw-semibold">สรุปอาการ</h2>
+            <p class="small text-body-secondary">AI สรุปจากแชท ยังไม่ผ่านการตรวจ กรุณาเทียบกับบทสนทนาก่อนใช้</p>
+            {% for s in summaries %}
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="small text-body-secondary mb-2">{{ s.at | thai_time }}</div>
+                    <dl class="mb-0">
+                        {% for label, value in s.rows %}
+                        <dt class="small">{{ label }}</dt>
+                        <dd>{{ value }}</dd>
+                        {% endfor %}
+                    </dl>
+                </div>
+            </div>
+            {% else %}
+            <p class="text-body-secondary">ยังไม่มีสรุป</p>
+            {% endfor %}
+        </div>
+        <div class="col-lg-7 order-lg-1">
+            <h2 class="h6 fw-semibold">บทสนทนา</h2>
+            <div class="tchi-chat-log d-flex flex-column gap-3" tabindex="0" role="region" aria-label="บทสนทนา">
+                {% for m in messages %}
+                {% set mine = m.sender.value == "patient" %}
+                <div class="d-flex flex-column {{ 'align-items-start' if mine else 'align-items-end' }}">
+                    <div class="small text-body-secondary mb-1">
+                        {{ senders[m.sender.value] }} · {{ m.created_at | thai_time }}
+                        {% if mine and not m.is_read_by_staff %}<span class="badge text-bg-dark">ใหม่</span>{% endif %}
+                    </div>
+                    <div class="tchi-bubble {{ 'tchi-bubble-patient' if mine }} {{ 'tchi-bubble-emergency' if m.text in emergency_texts }}">{{ m.text or kinds.get(m.message_type.value, "ส่งไฟล์หรือข้อมูลอื่น") }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

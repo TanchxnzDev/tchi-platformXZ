@@ -84,3 +84,30 @@ def test_identifiers_are_masked():
 def test_clean_reply_strips_markdown_and_limits_length():
     assert safety.clean_reply("**สวัสดี**ค่ะ") == "สวัสดีค่ะ"
     assert len(safety.clean_reply("ก " * 2000)) <= safety.MAX_REPLY_CHARS + 1
+
+
+@pytest.mark.parametrize("answer", ["ไม่มีค่ะ", "ไม่อ่อนแรง", "หายใจปกติ", "ไม่มีไข้ ไม่ชา", "มีไข้นิดหน่อยค่ะ", "ชาปลายมือ"])
+def test_harmless_danger_answers_are_not_emergencies(answer):
+    assert red_flags.detect_answer(answer) is None
+
+
+@pytest.mark.parametrize(("answer", "yes"), [("มีค่ะ", True), ("ใช่ครับ", True), ("มี ไข้", False), ("ไม่มี", False)])
+def test_bare_yes(answer, yes):
+    assert safety.is_bare_yes(answer) is yes
+
+
+@pytest.mark.parametrize("text", ["ขาซ้ายอ่อนแรงค่ะ", "แขนข้างขวาไม่มีแรง", "อ่อนแรงข้างเดียว", "แขนขาอ่อนแรง", "ซีกซ้าย ไม่มีแรง", "ขาทั้งสองข้างอ่อนแรง"])
+def test_weakness_with_side_is_stroke(text):
+    assert red_flags.detect(text).rule_id == "stroke"
+
+
+@pytest.mark.parametrize("text", ["แขนขาไม่อ่อนแรง", "ไม่มีแขนขาอ่อนแรง", "ปวดแขนปวดขาทั้งสองข้าง", "เหนื่อยง่าย"])
+def test_no_weakness_is_not_stroke(text):
+    assert red_flags.detect(text) is None
+
+
+def test_grounding():
+    said = "ปวดหลังตรงเอว 2 อาทิตย์"
+    assert safety.is_grounded("2 อาทิตย์", said) and safety.is_grounded("เอว", said)
+    for guess in ("ไม่เกี่ยวข้อง", "ไม่ระบุ", "3 อาทิตย์", "", None, "10"):
+        assert not safety.is_grounded(guess, said)

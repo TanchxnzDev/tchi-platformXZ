@@ -23,8 +23,8 @@ log = logging.getLogger(__name__)
 
 HISTORY_WINDOW = timedelta(hours=24)
 HISTORY_MESSAGES = 30
-MIN_INTAKE_TURNS = 4      # ก่อนนี้ไม่เชื่อแม้ AI บอกว่าครบแล้ว
-MAX_INTAKE_TURNS = 10     # ถึงนี้ปิดเสมอ ไม่ถามวนไม่จบ
+INTAKE_MESSAGES = 60      # ซักอาการครบทุกข้อพร้อมข้อความแทรก ต้องเห็นตั้งแต่ต้น
+INTAKE_IDLE = timedelta(hours=2)          # คนไข้เงียบหายกลางคัน → ปิดแล้วสรุปเท่าที่มี
 MAX_ATTEMPTS = 3
 CHAT_TIMEOUT = timedelta(seconds=180)     # คนไข้รอนานกว่านี้ → ส่งข้อความสำรอง
 SUMMARY_STALE = timedelta(minutes=10)
@@ -126,30 +126,30 @@ async def claim(db: AsyncSession, worker_id: str) -> dict[str, Any] | None:
 
 async def build_payload(db: AsyncSession, job: AiJob, account: LineAccount) -> dict[str, Any] | None:
     start_id = await intake_start_id(db, account.id, job.until_message_id)
-    if job.kind == AiJobKind.INTAKE_SUMMARY:
+    intake = job.kind == AiJobKind.CHAT and account.chat_mode == ChatMode.INTAKE
+    if intake or job.kind == AiJobKind.INTAKE_SUMMARY:
         turns = await history(db, account.id, start_id, job.until_message_id)
-        if not turns:
+        if not turns or (intake and turns[-1]["role"] != "user"):
             return None
         names = {"user": "คนไข้", "assistant": "น้องฟ้า"}
         transcript = "\n".join(f"{names[t['role']]}: {t['content']}" for t in turns)
         return {
             "messages": [
-                {"role": "system", "content": prompts.SUMMARY_PROMPT},
+                {"role": "system", "content": prompts.INTAKE_PROMPT if intake else prompts.SUMMARY_PROMPT},
                 {"role": "user", "content": f"<บทสนทนา>\n{transcript}\n</บทสนทนา>"},
             ],
-            "format": prompts.SUMMARY_SCHEMA,
+            "format": prompts.INTAKE_SCHEMA if intake else prompts.SUMMARY_SCHEMA,
             "temperature": 0.0,
             "max_tokens": 700,
         }
 
-    intake = account.chat_mode == ChatMode.INTAKE
-    turns = await history(db, account.id, start_id if intake else None)
+    turns = await history(db, account.id, None)
     if not turns or turns[-1]["role"] != "user":
         return None
-    system = (prompts.INTAKE_PROMPT if intake else prompts.CHAT_PROMPT) + await patient_context(db, account)
+    system = prompts.CHAT_PROMPT + await patient_context(db, account)
     return {
         "messages": [{"role": "system", "content": system}, *turns],
-        "format": prompts.INTAKE_SCHEMA if intake else None,
+        "format": None,
         "temperature": 0.3,
         "max_tokens": 400,
     }
@@ -182,7 +182,7 @@ async def history(
         stmt = stmt.where(ChatMessage.created_at > utcnow() - HISTORY_WINDOW)
     if until_id:
         stmt = stmt.where(ChatMessage.id <= until_id)
-    rows = (await db.execute(stmt.order_by(ChatMessage.id.desc()).limit(HISTORY_MESSAGES))).scalars().all()
+    rows = (await db.execute(stmt.order_by(ChatMessage.id.desc()).limit(INTAKE_MESSAGES if start_id else HISTORY_MESSAGES))).scalars().all()
 
     turns: list[dict[str, str]] = []
     for row in reversed(rows):
@@ -329,14 +329,13 @@ async def answer_patient(
         return
 
     how = {"reply_token": job.reply_token, "reply_token_at": job.reply_token_at, "allow_push": True}
-    if data is not None and await intake_finished(db, account, bool(data.get("done"))):
-        account.chat_mode = ChatMode.GENERAL
+    if data is not None:
         finish(job, AiJobStatus.DONE)
-        await send(db, account, [text_message(prompts.INTAKE_CLOSING)], line, **how)
-        await enqueue_summary(db, account.id)
+        job.result = {"prompt_version": prompts.PROMPT_VERSION}
+        await continue_intake(db, account, data, line, how)
         return
 
-    reply = safety.clean_reply(str(data.get("reply") or "") if data is not None else content)
+    reply = safety.clean_reply(content)
     products = (await db.execute(select(Product.name))).scalars().all()
     blocked = safety.blocked_reason(reply, products)
     job.result = {"blocked": blocked, "prompt_version": prompts.PROMPT_VERSION}
@@ -355,6 +354,69 @@ async def disclosed(db: AsyncSession, account_id: int) -> bool:
     )
 
 
+async def continue_intake(
+    db: AsyncSession, account: LineAccount, known: dict[str, Any], line: LineClient | None, how: dict[str, Any]
+) -> None:
+    """ถามข้อถัดไปที่ยังไม่รู้คำตอบ ถามครบแล้วจึงปิด — ไม่มีข้อความที่ AI แต่งเองส่งถึงคนไข้"""
+    question = await next_question(db, account.id, known)
+    messages = []
+    if known.get("patient_asks") is True and safety.is_question(await last_patient_text(db, account.id)):
+        messages.append(text_message(prompts.QUESTION_NOTED))
+    if question is None:
+        messages = [text_message(prompts.INTAKE_CLOSING)]
+    else:
+        messages.append(text_message(question))
+    await send(db, account, messages, line, **how)
+    if question is None:
+        await close_intake(db, account)
+
+
+async def next_question(db: AsyncSession, account_id: int, known: dict[str, Any]) -> str | None:
+    start_id = await intake_start_id(db, account_id)
+    stmt = select(ChatMessage.text).where(
+        ChatMessage.line_account_id == account_id,
+        ChatMessage.sender == Sender.SYSTEM,
+        ChatMessage.text.in_(prompts.INTAKE_QUESTIONS.values()),
+        ChatMessage.id > (start_id or 0),
+    )
+    asked = set((await db.execute(stmt)).scalars())
+    turns = await history(db, account_id, start_id)
+    said = "\n".join(t["content"] for t in turns if t["role"] == "user")
+    for topic, question in prompts.INTAKE_QUESTIONS.items():
+        if question in asked:
+            continue  # ถามแล้วไม่ถามซ้ำ แม้ AI จะอ่านคำตอบไม่ออก เจ้าหน้าที่ยังเห็นคำตอบในแชท
+        if not is_known(topic, known, said):
+            return question
+    return None
+
+
+def is_known(topic: str, known: dict[str, Any], said: str) -> bool:
+    """เชื่อ AI เฉพาะเรื่องที่คนไข้พูดจริง ส่วน "ไม่มี" มักเป็นคำตอบของข้ออื่นที่โมเดลใส่ผิดช่อง → ถามให้ชัด"""
+    if topic in prompts.ALWAYS_ASK:
+        return False
+    if topic == "location":
+        return not safety.needs_location(known, said)
+    value = str(known.get(topic) or "").strip()
+    return not value.startswith("ไม่มี") and safety.is_grounded(value, said)
+
+
+async def last_patient_text(db: AsyncSession, account_id: int) -> str:
+    stmt = (
+        select(ChatMessage.text)
+        .where(ChatMessage.line_account_id == account_id, ChatMessage.sender == Sender.PATIENT)
+        .order_by(ChatMessage.id.desc())
+        .limit(1)
+    )
+    return (await db.execute(stmt)).scalar_one_or_none() or ""
+
+
+async def close_intake(db: AsyncSession, account: LineAccount) -> None:
+    """จบการซักอาการ แล้วสรุปเท่าที่คนไข้เล่า (ไม่ได้เล่าอะไรเลย → ไม่ต้องสรุป)"""
+    account.chat_mode = ChatMode.GENERAL
+    if await intake_turns(db, account.id):
+        await enqueue_summary(db, account.id)
+
+
 async def enqueue_summary(db: AsyncSession, account_id: int) -> None:
     last_id = select(func.max(ChatMessage.id)).where(ChatMessage.line_account_id == account_id)
     await db.execute(
@@ -368,16 +430,15 @@ async def enqueue_summary(db: AsyncSession, account_id: int) -> None:
     )
 
 
-async def intake_finished(db: AsyncSession, account: LineAccount, done: bool) -> bool:
-    start_id = await intake_start_id(db, account.id)
+async def intake_turns(db: AsyncSession, account_id: int) -> int:
+    start_id = await intake_start_id(db, account_id)
     stmt = select(func.count()).where(
-        ChatMessage.line_account_id == account.id,
+        ChatMessage.line_account_id == account_id,
         ChatMessage.sender == Sender.PATIENT,
         ChatMessage.message_type == MessageType.TEXT,
         ChatMessage.id > (start_id or 0),
     )
-    turns = (await db.execute(stmt)).scalar_one()
-    return turns >= MAX_INTAKE_TURNS or (done and turns >= MIN_INTAKE_TURNS)
+    return (await db.execute(stmt)).scalar_one()
 
 
 # ---------------------------------------------------------------- AI ไม่พร้อม
@@ -401,9 +462,24 @@ async def send_fallback(
     )
 
 
+async def close_idle_intakes(db: AsyncSession, now: datetime) -> None:
+    """ไม่ปิด = คนไข้กลับมาอีก 3 วันแล้วยังถูกถามต่อจากเรื่องเดิม และเจ้าหน้าที่ไม่เคยเห็นสรุป"""
+    last_message = (
+        select(func.max(ChatMessage.created_at)).where(ChatMessage.line_account_id == LineAccount.id).scalar_subquery()
+    )
+    stmt = (
+        select(LineAccount)
+        .where(LineAccount.chat_mode == ChatMode.INTAKE, last_message < now - INTAKE_IDLE)
+        .with_for_update(skip_locked=True)
+    )
+    for account in (await db.execute(stmt)).scalars().all():
+        await close_intake(db, account)
+
+
 async def sweep(db: AsyncSession, line: LineClient | None) -> None:
     """งานแชทที่รอนานเกิน → ข้อความสำรอง, งานสรุปที่ worker หายไปกลางทาง → กลับเข้าคิว"""
     now = utcnow()
+    await close_idle_intakes(db, now)
     chat_timeout = and_(
         AiJob.kind == AiJobKind.CHAT, AiJob.status.in_(UNFINISHED), AiJob.created_at < now - CHAT_TIMEOUT
     )

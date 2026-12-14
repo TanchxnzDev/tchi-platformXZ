@@ -98,6 +98,39 @@ def rows(client, model):
     return client.portal.call(execute, select(model).order_by(model.id))
 
 
+Q = prompts.INTAKE_QUESTIONS
+
+
+def known(**topics):
+    """ผลที่ AI อ่านได้จากบทสนทนา"""
+    return json.dumps({"patient_asks": False, **topics})
+
+
+FULL = "ปวดเข่าขวา 2 เดือน ระดับ 6 เดินแล้วแย่ลง"
+ALL_KNOWN = known(
+    chief_complaint="ปวดเข่าขวา", location="เข่าขวา", onset="2 เดือน", severity="ระดับ 6", modifying_factors="เดินแล้วแย่ลง"
+)
+
+
+def finish_intake(client, line):
+    """AI บอกว่ารู้ครบทุกเรื่อง → ระบบยังถามข้อบังคับครบก่อนปิด"""
+    for topic in prompts.ALWAYS_ASK:
+        assert line.last == Q[topic]
+        say(client, "ไม่มีค่ะ")
+        answer(client, claim(client), ALL_KNOWN)
+
+
+def reach_danger_question(client, line):
+    say(client, "ปรึกษาอาการ")
+    say(client, FULL)
+    answer(client, claim(client), ALL_KNOWN)
+    assert line.last == prompts.DANGER_QUESTION
+
+
+def mode(client):
+    return rows(client, LineAccount)[0].chat_mode.value
+
+
 # ---------------------------------------------------------------- เส้นทางปกติ
 
 
@@ -139,17 +172,16 @@ def test_rapid_messages_get_one_answer(client, line):
 def test_intake_runs_to_summary(client, line):
     say(client, "ปรึกษาอาการ")
     assert line.last == prompts.INTAKE_OPENING
-    for i in range(4):
-        say(client, f"คำตอบ {i}")
-        job = claim(client)
-        assert job["format"] and job["messages"][1]["role"] == "assistant"
-        # AI บอกว่าครบตั้งแต่แรก → ระบบไม่เชื่อจนกว่าจะคุยครบขั้นต่ำ
-        answer(client, job, json.dumps({"reply": f"คำถาม {i}", "done": True}))
+    say(client, FULL)
+    job = claim(client)
+    assert job["format"] == prompts.INTAKE_SCHEMA and "ปวดเข่าขวา" in job["messages"][1]["content"]
+    answer(client, job, ALL_KNOWN)
+    finish_intake(client, line)
     assert line.last == prompts.INTAKE_CLOSING
     assert rows(client, LineAccount)[0].chat_mode.value == "general"
 
     job = claim(client)
-    assert "คำตอบ 3" in job["messages"][1]["content"]
+    assert "ปวดเข่าขวา" in job["messages"][1]["content"]
     answer(client, job, json.dumps({"chief_complaint": "ปวดเข่า"}))
     summary = rows(client, AiJob)[-1].result["summary"]
     assert summary["chief_complaint"] == "ปวดเข่า" and summary["onset"] == "ไม่ได้ระบุ"
@@ -168,11 +200,11 @@ def test_summary_is_filed_for_registered_patient_without_identity(client, line):
             await db.execute(update(LineAccount).values(patient_id=patient.id))
 
     client.portal.call(register)
-    for i in range(4):
-        say(client, f"คำตอบ {i}")
-        job = claim(client)
-        assert "สมหญิง" not in json.dumps(job, ensure_ascii=False)
-        answer(client, job, json.dumps({"reply": "ต่อค่ะ", "done": True}))
+    say(client, FULL)
+    job = claim(client)
+    assert "สมหญิง" not in json.dumps(job, ensure_ascii=False)
+    answer(client, job, ALL_KNOWN)
+    finish_intake(client, line)
     answer(client, claim(client), json.dumps({"chief_complaint": "ปวดเข่า"}))
     [record] = rows(client, IntakeRecord)
     assert record.source.value == "chat" and "ยังไม่ผ่านการตรวจ" in record.summary
@@ -271,3 +303,97 @@ def test_other_worker_cannot_answer(client, line):
     say(client, "สวัสดีค่ะ")
     assert answer(client, claim(client), "แอบตอบ", worker="w2").status_code == 409
     assert line.replies == []
+
+
+# ---------------------------------------------------------------- ซักอาการให้ครบและไม่ค้าง
+
+
+def test_every_question_is_asked_once_even_if_ai_guesses(client, line):
+    guess = known(**{topic: "ไม่เกี่ยวข้อง" for topic in Q})  # โมเดลจริงเคยตอบแบบนี้
+    say(client, "ปรึกษาอาการ")
+    for question in Q.values():
+        say(client, "ไม่แน่ใจ")
+        answer(client, claim(client), guess)
+        assert line.last == question
+    say(client, "ไม่แน่ใจ")
+    answer(client, claim(client), guess)
+    assert line.last == prompts.INTAKE_CLOSING
+
+
+def test_known_answers_are_skipped_but_unasked_negatives_are_not_trusted(client, line):
+    say(client, "ปรึกษาอาการ")
+    say(client, "ปวดเข่าขวามา 2 เดือน")
+    heard = {"chief_complaint": "ปวดเข่า", "location": "เข่าขวา", "onset": "2 เดือน"}
+    answer(client, claim(client), known(**heard))
+    assert line.last == Q["severity"]
+    for reply, expected in [("6", "associated_symptoms"), ("ไม่มี", "modifying_factors"), ("ไม่มี", "history_and_medications")]:
+        say(client, reply)
+        answer(client, claim(client), known(**heard, severity="6", modifying_factors="ไม่มี", history_and_medications="ไม่มี"))
+        assert line.last == Q[expected]
+
+
+def test_limb_without_side_is_asked_and_unlocatable_symptom_is_not(client, line):
+    say(client, "ปรึกษาอาการ")
+    say(client, "ปวดแขนปวดขา")
+    answer(client, claim(client), known(chief_complaint="ปวดแขนปวดขา", location="แขนปวดขา", has_location=False))
+    assert line.last == Q["location"]
+    say(client, "ปรึกษาอาการ")
+    say(client, "นอนไม่หลับ")
+    answer(client, claim(client), known(chief_complaint="นอนไม่หลับ", has_location=False))
+    assert line.last == Q["onset"]
+
+
+def test_patient_question_is_acknowledged(client, line):
+    say(client, "ปรึกษาอาการ")
+    say(client, "ปวดเข่า คลินิกเปิดกี่โมงคะ")
+    answer(client, claim(client), json.dumps({"chief_complaint": "ปวดเข่า", "patient_asks": True}))
+    assert [m["text"] for m in line.replies[-1][1]] == [prompts.QUESTION_NOTED, Q["location"]]
+
+
+@pytest.mark.parametrize("reply", ["อ่อนแรงค่ะ", "มีค่ะ ขาไม่มีแรง", "หายใจไม่ค่อยสะดวก", "ขาซ้ายอ่อนแรง"])
+def test_short_danger_answer_is_an_emergency_and_ends_intake(client, line, reply):
+    reach_danger_question(client, line)
+    say(client, reply)
+    assert "1669" in line.last and line.last != prompts.DANGER_FOLLOWUP
+    assert mode(client) == "general"
+    assert claim(client)["format"] == prompts.SUMMARY_SCHEMA  # เจ้าหน้าที่ยังได้สรุปเท่าที่เล่า
+
+
+def test_bare_yes_is_asked_once_more(client, line):
+    reach_danger_question(client, line)
+    say(client, "มีค่ะ")
+    assert line.last == prompts.DANGER_FOLLOWUP
+    say(client, "มีครับ")  # ไม่วนถามไม่จบ
+    answer(client, claim(client), ALL_KNOWN)
+    assert line.last == Q["history_and_medications"]
+    say(client, "มีค่ะ")
+    assert line.last == prompts.DETAIL_FOLLOWUP
+
+
+def test_medication_question_during_intake_repeats_the_pending_question(client, line):
+    say(client, "ปรึกษาอาการ")
+    say(client, "ปวดหัว")
+    answer(client, claim(client), known(chief_complaint="ปวดหัว"))
+    say(client, "หยุดยาความดันได้ไหม")
+    assert [m["text"] for m in line.replies[-1][1]] == [prompts.MEDICATION_TEXT, Q["location"]]
+    assert mode(client) == "intake"
+
+
+def test_idle_intake_is_closed_and_summarised(client, line):
+    say(client, "ปรึกษาอาการ")
+    say(client, "ปวดหัว")
+    answer(client, claim(client), known(chief_complaint="ปวดหัว"))
+    client.portal.call(run_sweep, line)
+    assert mode(client) == "intake"
+    client.portal.call(execute, update(ChatMessage).values(created_at=ChatMessage.created_at - timedelta(hours=3)))
+    sent = len(line.replies) + len(line.pushes)
+    client.portal.call(run_sweep, line)
+    assert mode(client) == "general" and len(line.replies) + len(line.pushes) == sent
+    assert "ปวดหัว" in claim(client)["messages"][1]["content"]
+
+
+def test_idle_intake_without_any_answer_makes_no_summary(client, line):
+    say(client, "ปรึกษาอาการ")
+    client.portal.call(execute, update(ChatMessage).values(created_at=ChatMessage.created_at - timedelta(hours=3)))
+    client.portal.call(run_sweep, line)
+    assert mode(client) == "general" and claim(client) is None

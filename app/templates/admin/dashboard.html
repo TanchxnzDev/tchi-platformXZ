@@ -28,11 +28,15 @@
         {% endfor %}
     </div>
 
+    <a href="/admin/chats" class="btn btn-tchi-dark btn-pill mb-4">
+        เปิดกล่องแชท{% if stats.unread %} <span class="badge text-bg-danger">{{ stats.unread }} ยังไม่อ่าน</span>{% endif %}
+    </a>
+
     <div class="card tchi-card">
         <div class="card-body p-4">
             <h2 class="h6 fw-semibold mb-2">กำลังพัฒนา</h2>
             <p class="text-body-secondary small mb-0">
-                รายชื่อคนไข้ กล่องแชท ผลวิเคราะห์ และข้อความตั้งเวลา จะเพิ่มใน Phase ถัดไป ·
+                รายชื่อคนไข้ การตอบแชทจากหน้านี้ ผลวิเคราะห์ และข้อความตั้งเวลา จะเพิ่มใน Phase ถัดไป ·
                 คลังความรู้: {{ stats.domains }} โดเมน, {{ stats.axes }} แกน, {{ stats.products }} สมุนไพร
             </p>
         </div>

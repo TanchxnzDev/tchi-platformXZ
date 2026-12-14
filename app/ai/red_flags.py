@@ -7,7 +7,7 @@
 
 สถานะเนื้อหา: ฉบับร่าง รอแพทย์ผู้รับผิดชอบอนุมัติ
 
-คัดลอกจาก D:\\TSPIN ai_service/red_flags.py (2026-12-14) + เพิ่มกฎ acute_abdomen
+คัดลอกจาก D:\\TSPIN ai_service/red_flags.py (2026-12-14) + เพิ่มกฎ acute_abdomen, คำอ่อนแรงที่ระบุข้าง (_WEAKNESS_TERMS), detect_answer
 แก้คำหรือข้อความที่นี่แล้ว ควรแก้ที่ TSPIN ด้วยให้ตรงกัน
 """
 
@@ -53,6 +53,15 @@ class RedFlagHit:
         return self.rule.rule_id
 
 
+# อ่อนแรงข้างเดียวเป็นสัญญาณสำคัญของหลอดเลือดสมอง คนไข้มักพิมพ์ข้างไว้ตรงกลาง เช่น "ขาซ้ายอ่อนแรง"
+_WEAK = ('อ่อนแรง', 'ไม่มีแรง')
+_LIMB_SIDES = ('', 'ซ้าย', 'ขวา', 'ข้างซ้าย', 'ข้างขวา', 'ด้านซ้าย', 'ด้านขวา', 'ข้างเดียว', 'ข้างหนึ่ง', 'ทั้งสองข้าง', 'สองข้าง')
+_WEAKNESS_TERMS = (
+    tuple(limb + side + weak for limb in ('แขน', 'ขา', 'มือ') for side in _LIMB_SIDES for weak in _WEAK)
+    + tuple(side + weak for side in ('ครึ่งซีก', 'ซีกซ้าย', 'ซีกขวา', 'ข้างซ้าย', 'ข้างขวา', 'ข้างเดียว') for weak in _WEAK)
+    + ('อ่อนแรงข้าง', 'อ่อนแรงซีก', 'อ่อนแรงครึ่งซีก', 'ไม่มีแรงข้าง', 'ชาซีก')
+)
+
 # เรียงตามลำดับที่ต้องบอกก่อน ถ้าเข้าหลายกฎจะใช้ข้อความของกฎแรก
 RULES: Tuple[Rule, ...] = (
     Rule(
@@ -87,9 +96,8 @@ RULES: Tuple[Rule, ...] = (
         'โรคหลอดเลือดสมองตีบ แตก หรือเลือดออกในสมอง',
         'เนื้อสมองอาจตายเพิ่มทุกนาที ทำให้อัมพาต พูดไม่ได้ หรือเสียชีวิต',
         'จดเวลาที่เริ่มมีอาการ ไม่ขับรถไปเอง และงดอาหาร น้ำ และยาทุกชนิดจนกว่าจะพบแพทย์',
-        terms=('ปากเบี้ยว', 'หน้าเบี้ยว', 'พูดไม่ชัด', 'พูดไม่ได้', 'ลิ้นแข็ง', 'แขนขาอ่อนแรง', 'แขนอ่อนแรง',
-               'ขาอ่อนแรง', 'อ่อนแรงครึ่งซีก', 'ชาครึ่งซีก', 'ปวดหัวรุนแรงที่สุด', 'ปวดหัวรุนแรงทันที',
-               'ปวดศีรษะรุนแรงที่สุด', 'ปวดศีรษะรุนแรงทันที'),
+        terms=('ปากเบี้ยว', 'หน้าเบี้ยว', 'พูดไม่ชัด', 'พูดไม่ได้', 'ลิ้นแข็ง', 'ชาครึ่งซีก', 'ปวดหัวรุนแรงที่สุด', 'ปวดหัวรุนแรงทันที',
+               'ปวดศีรษะรุนแรงที่สุด', 'ปวดศีรษะรุนแรงทันที') + _WEAKNESS_TERMS,
         en_terms=('face drooping', 'facial droop', 'drooping face', 'slurred speech', "can't speak", 'cannot speak',
                   'unable to speak', 'weakness on one side', 'one side of my body', 'numbness on one side',
                   'sudden weakness', 'worst headache', 'sudden severe headache', 'stroke'),
@@ -217,7 +225,8 @@ def _is_negated(text: str, start: int, end: int) -> bool:
         return False
     if before.endswith('หาย') and text[end:end + 8].lstrip().startswith('แล้ว'):
         return True
-    return before.endswith(_NEGATIONS)
+    # "ไม่มีแขนขาอ่อนแรง" จับคำว่า "ขาอ่อนแรง" ได้ด้วย ต้องมองข้าม "แขน" ไปถึงคำปฏิเสธ
+    return before.removesuffix('แขน').endswith(_NEGATIONS)
 
 
 def _found(text: str, terms: Iterable[str]) -> List[str]:
@@ -258,6 +267,27 @@ def detect(text: str, recent: Sequence[str] = ()) -> Optional[RedFlagHit]:
         return None
     all_terms = tuple(dict.fromkeys(term for _, terms in matched for term in terms))
     return RedFlagHit(rule=matched[0][0], terms=all_terms, rule_ids=tuple(rule.rule_id for rule, _ in matched))
+
+
+# คำตอบสั้น ๆ ของคำถามอาการร่วม เช่น "อ่อนแรงค่ะ" — ลำพังกว้างเกินไป ใช้เฉพาะตอนเพิ่งถามเท่านั้น
+_ANSWER_TERMS = (
+    ('stroke', ('อ่อนแรง', 'ไม่มีแรง')),
+    ('breathing', ('หายใจ', 'หอบ')),
+)
+_ANSWER_PATTERNS = {term: _pattern(term) for _, terms in _ANSWER_TERMS for term in terms}
+
+
+def detect_answer(text: str) -> Optional[RedFlagHit]:
+    """ตรวจคำตอบที่ตามหลังคำถามอาการร่วม (prompts.DANGER_QUESTION)"""
+    latest = _normalize(text)
+    for rule_id, terms in _ANSWER_TERMS:
+        for term in terms:
+            for match in _ANSWER_PATTERNS[term].finditer(latest):
+                if _is_negated(latest, match.start(), match.end()) or latest[match.end():].startswith(('ปกติ', 'ได้ปกติ', 'สะดวก')):
+                    continue
+                rule = next(r for r in RULES if r.rule_id == rule_id)
+                return RedFlagHit(rule=rule, terms=(term,), rule_ids=(rule_id,))
+    return None
 
 
 # ข้อความภาษาอังกฤษของแต่ละกฎ: (หัวข้อ, โรคที่อาจเกี่ยวข้อง, ความเสี่ยง, สิ่งที่ทำระหว่างรอ) แปลจากฉบับไทยที่รอแพทย์อนุมัติ

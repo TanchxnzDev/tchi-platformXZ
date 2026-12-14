@@ -310,6 +310,10 @@ h1, h2, h3, h4, h5, h6 { line-height: 1.35; letter-spacing: -.01em; }
 .tchi-login-wrap { padding: 4rem 1rem; max-width: 460px; margin: 0 auto; }
 .tchi-login-card:hover { transform: none; } /* การ์ดฟอร์มไม่ต้องขยับตอน hover */
 .form-control-lg { border-radius: 14px; }
+.tchi-chat-log { max-height: 70vh; overflow-y: auto; }
+.tchi-bubble { max-width: 85%; padding: .6rem .9rem; border-radius: 14px; background: var(--tchi-bg); white-space: pre-line; overflow-wrap: anywhere; }
+.tchi-bubble-patient { background: var(--tchi-primary-soft); }
+.tchi-bubble-emergency { background: var(--bs-danger-bg-subtle); }
 
 /* ==========================================================================
    ฟอร์มลงทะเบียน (เปิดใน LINE)
