@@ -8,6 +8,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,8 +34,27 @@ class Settings(BaseSettings):
     line_channel_access_token: str | None = None  # ใช้ส่งข้อความ
     line_api_base: str = "https://api.line.me"
 
+    # --- ลงทะเบียนผ่าน LIFF (LINE Login channel — ต้องอยู่ Provider เดียวกับ Messaging API) ---
+    line_login_channel_id: str | None = None  # ใช้ตรวจว่า ID token ออกให้แอปของเราจริง
+    liff_id: str | None = None                # เช่น 1234567890-AbcdEfgh
+
+    # --- กุญแจปกป้องเลขบัตรประชาชน (หายแล้วถอดข้อมูลเดิมไม่ได้ → ต้องสำรองไว้) ---
+    citizen_id_encryption_key: SecretStr | None = None  # Fernet key
+    citizen_id_hmac_key: SecretStr | None = None        # ข้อความสุ่มยาว ≥ 32 ตัว
+
     # ลิงก์เพิ่มเพื่อน LINE OA (เช่น https://lin.ee/xxxx) — ยังไม่ตั้งค่า ปุ่มจะชี้ไปที่ส่วน "ติดต่อ"
     line_add_friend_url: str = "#contact"
+
+    @property
+    def liff_url(self) -> str | None:
+        return f"https://liff.line.me/{self.liff_id}" if self.liff_id else None
+
+    @property
+    def registration_ready(self) -> bool:
+        """ตั้งค่าครบพอจะเปิดรับลงทะเบียนหรือยัง"""
+        return all(
+            (self.line_login_channel_id, self.liff_id, self.citizen_id_encryption_key, self.citizen_id_hmac_key)
+        )
 
     @property
     def is_dev(self) -> bool:

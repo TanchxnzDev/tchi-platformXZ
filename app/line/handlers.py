@@ -1,12 +1,15 @@
-"""จัดการ event จาก LINE: บันทึกบัญชี + แชทลง DB และส่งข้อความต้อนรับ
+"""จัดการ event จาก LINE แบ่งเป็น 2 จังหวะ
 
-ทำงานหลังตอบ 200 ให้ LINE แล้ว (BackgroundTasks) เพราะ LINE ต้องการคำตอบเร็ว
+1. store_events   — บันทึกลง DB "ก่อน" ตอบ LINE ถ้าบันทึกไม่ได้จะตอบ 503 ให้ LINE ส่งมาใหม่ → ข้อความไม่หาย
+2. respond_events — ดึงโปรไฟล์/ส่งข้อความตอบ "หลัง" ตอบ 200 แล้ว เพราะช้าและพลาดได้โดยข้อมูลไม่เสีย
+
 แต่ละ event commit แยกกัน → event หนึ่งพัง ไม่ทำให้ event อื่นหาย
 """
 
 import logging
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import parse_qs
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -15,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_sessionmaker
 from app.line.client import LineClient, text_message
 from app.line.events import Event
-from app.line.messages import WELCOME_TEXT
+from app.line.messages import NOT_READY_TEXT, register_message, welcome_messages
 from app.models import ChatMessage, LineAccount
 from app.models.messaging import MessageType, Sender
 
@@ -24,39 +27,73 @@ log = logging.getLogger(__name__)
 MESSAGE_TYPES = {t.value for t in MessageType}
 
 
-async def process_events(events: list[Event], line: LineClient | None) -> None:
-    async with get_sessionmaker()() as db:
-        for event in events:
-            try:
-                await handle_event(db, event, line)
-                await db.commit()
-            except Exception:
-                await db.rollback()
-                # ไม่ log เนื้อหาข้อความ (ข้อมูลส่วนตัว) — log แค่ชนิดและ id ของ event
-                log.exception("จัดการ event ไม่สำเร็จ: type=%s id=%s", event.type, event.webhook_event_id)
-
-
-async def handle_event(db: AsyncSession, event: Event, line: LineClient | None) -> None:
+def is_supported(event: Event) -> bool:
     if event.mode == "standby":
-        return  # channel อื่นกำลังคุมแชทอยู่
+        return False  # channel อื่นกำลังคุมแชทอยู่
     if not event.source or event.source.type != "user" or not event.source.user_id:
         log.info("ข้าม event จาก %s (รองรับเฉพาะแชท 1:1)", event.source.type if event.source else "?")
-        return
+        return False
+    return True
 
+
+async def store_events(events: list[Event]) -> tuple[list[Event], bool]:
+    """บันทึก event ลง DB คืน (event ที่บันทึกแล้ว, บันทึกครบทุกตัวไหม)"""
+    stored: list[Event] = []
+    all_ok = True
+    async with get_sessionmaker()() as db:
+        for event in filter(is_supported, events):
+            try:
+                await store_event(db, event)
+                await db.commit()
+                stored.append(event)
+            except Exception as exc:
+                all_ok = False
+                # log แค่ชนิด error: ข้อความเต็มของ SQLAlchemy มีค่าที่บันทึก (ข้อความคนไข้) ติดมาด้วย
+                log.error("บันทึก event ไม่สำเร็จ: type=%s id=%s error=%s", event.type, event.webhook_event_id, type(exc).__name__)
+                await db.rollback()
+    return stored, all_ok
+
+
+async def store_event(db: AsyncSession, event: Event) -> None:
     account = await get_or_create_account(db, event.source.user_id)
-
     if event.type == "follow":
         account.is_following = True
-        await fill_profile(account, line)
-        await send_reply(db, account, event.reply_token, [text_message(WELCOME_TEXT)], line)
     elif event.type == "unfollow":
         account.is_following = False
     elif event.type == "message" and event.message:
+        account.is_following = True  # ส่งข้อความได้ = เป็นเพื่อนอยู่
         await save_incoming_message(db, account, event)
+
+
+async def respond_events(events: list[Event], line: LineClient | None) -> None:
+    async with get_sessionmaker()() as db:
+        for event in events:
+            try:
+                await respond_event(db, event, line)
+                await db.commit()
+            except Exception as exc:
+                log.error("ตอบ event ไม่สำเร็จ: type=%s id=%s error=%s", event.type, event.webhook_event_id, type(exc).__name__)
+                await db.rollback()
+
+
+async def respond_event(db: AsyncSession, event: Event, line: LineClient | None) -> None:
+    account = await get_or_create_account(db, event.source.user_id)
+    if event.type == "follow":
+        await fill_profile(account, line)
+        await send_reply(db, account, event.reply_token, welcome_messages(), line)
+    elif event.type == "message":
         if account.display_name is None:
             await fill_profile(account, line)
-    else:
+    elif event.type == "postback":
+        await send_reply(db, account, event.reply_token, [postback_reply(event)], line)
+    elif event.type != "unfollow":
         log.info("ยังไม่รองรับ event type=%s", event.type)
+
+
+def postback_reply(event: Event) -> dict[str, Any]:
+    """ปุ่มใน Rich Menu ส่ง data แบบ "action=register" """
+    action = parse_qs((event.postback or {}).get("data", "")).get("action", [""])[0]
+    return register_message() if action == "register" else text_message(NOT_READY_TEXT)
 
 
 async def get_or_create_account(db: AsyncSession, line_user_id: str) -> LineAccount:
@@ -124,7 +161,7 @@ async def send_reply(
                 line_account_id=account.id,
                 sender=Sender.SYSTEM,
                 message_type=MessageType.TEXT if m.get("type") == "text" else MessageType.FLEX,
-                text=m.get("text"),
+                text=m.get("text") or m.get("altText"),
                 payload=None if m.get("type") == "text" else m,
                 is_read_by_staff=True,
             )

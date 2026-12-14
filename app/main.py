@@ -17,7 +17,7 @@ from app.core.db import dispose_engine
 from app.core.security_headers import add_security_headers
 from app.core.templating import templates
 from app.line.client import close_line_client
-from app.routers import admin, landing, line_webhook
+from app.routers import admin, landing, line_webhook, register
 from app.routers.admin_deps import LoginRequired, login_redirect_url
 
 settings = get_settings()
@@ -45,6 +45,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.include_router(landing.router)
 app.include_router(admin.router)
 app.include_router(line_webhook.router)
+app.include_router(register.router)
 
 
 @app.exception_handler(LoginRequired)

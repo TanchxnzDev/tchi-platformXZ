@@ -10,8 +10,8 @@
     ├──────────────┼──────────────┤
     │  ปรึกษาน้องฟ้า │  ติดต่อคลินิก  │
     └──────────────┴──────────────┘
-ปุ่มส่ง postback (action=...) กลับมาที่ webhook — Phase ถัดไปจะเขียนให้ตอบแต่ละปุ่ม
-ต้องตั้ง LINE_CHANNEL_ACCESS_TOKEN ใน .env ก่อน
+ปุ่ม "ลงทะเบียน" เปิดฟอร์ม LIFF ทันที ปุ่มอื่นส่ง postback (action=...) กลับมาที่ webhook
+ต้องตั้ง LINE_CHANNEL_ACCESS_TOKEN และ LIFF_ID ใน .env ก่อน
 """
 
 import argparse
@@ -58,6 +58,7 @@ async def main() -> None:
     token = get_settings().line_channel_access_token
     if not token:
         raise SystemExit("ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN ใน .env")
+    liff_url = get_settings().liff_url
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(headers=headers, timeout=30) as client:
@@ -70,6 +71,9 @@ async def main() -> None:
 
         if not args.image or not args.image.exists():
             raise SystemExit("ต้องระบุ --image ไฟล์รูปเมนู")
+        if not liff_url:
+            raise SystemExit("ยังไม่ได้ตั้งค่า LIFF_ID ใน .env")
+        RICH_MENU["areas"][0]["action"] = {"type": "uri", "label": "ลงทะเบียน", "uri": liff_url}
         data = args.image.read_bytes()
         if len(data) > 1_000_000:
             raise SystemExit("รูปต้องไม่เกิน 1 MB")

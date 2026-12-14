@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% from "components/icons.html" import icon %}
+
+{% macro text_field(name, label, type="text", required=true, hint="", inputmode="", maxlength=100, autocomplete="off") %}
+<div class="mb-3">
+    <label for="{{ name }}" class="form-label">{{ label }}{% if not required %} <span class="text-body-secondary">(ไม่บังคับ)</span>{% endif %}</label>
+    <input type="{{ type }}" class="form-control form-control-lg" id="{{ name }}" name="{{ name }}" maxlength="{{ maxlength }}"
+           autocomplete="{{ autocomplete }}" {% if inputmode %}inputmode="{{ inputmode }}"{% endif %} {% if required %}required{% endif %}
+           aria-describedby="{{ name }}-error">
+    {% if hint %}<div class="form-text">{{ hint }}</div>{% endif %}
+    <div class="invalid-feedback" id="{{ name }}-error"></div>
+</div>
+{% endmacro %}
+
+{% macro select_field(name, label, choices) %}
+<div class="mb-3">
+    <label for="{{ name }}" class="form-label">{{ label }}</label>
+    <select class="form-select form-select-lg" id="{{ name }}" name="{{ name }}" required aria-describedby="{{ name }}-error">
+        <option value="">เลือก</option>
+        {% for c in choices %}<option>{{ c }}</option>{% endfor %}
+    </select>
+    <div class="invalid-feedback" id="{{ name }}-error"></div>
+</div>
+{% endmacro %}
+
+{% macro health_field(name, label, hint) %}
+<div class="mb-3">
+    <label for="{{ name }}" class="form-label">{{ label }}</label>
+    <textarea class="form-control form-control-lg" id="{{ name }}" name="{{ name }}" rows="2" maxlength="1000"
+              placeholder="{{ hint }}" aria-describedby="{{ name }}-error"></textarea>
+    <div class="invalid-feedback" id="{{ name }}-error"></div>
+</div>
+{% endmacro %}
+
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+
+{% block content %}
+<main class="tchi-register" id="register" data-liff-id="{{ liff_id or '' }}" data-ready="{{ 'true' if ready else 'false' }}">
+    <header class="d-flex align-items-center gap-2 mb-4">
+        <span class="tchi-logo">{{ icon("leaf", 20) }}</span><span class="fw-semibold">TCHI · น้องฟ้า</span>
+    </header>
+
+    {# แสดงทีละส่วน: loading / message / form — register.js เป็นคนสลับ #}
+    <section id="view-loading" class="text-center py-5" {% if not ready %}hidden{% endif %}>
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">กำลังโหลด</span></div>
+        <p class="text-body-secondary mt-3 mb-0">กำลังเชื่อมต่อกับ LINE…</p>
+    </section>
+
+    <section id="view-message" class="text-center py-5" tabindex="-1" {% if ready %}hidden{% endif %}>
+        <h1 class="h3 fw-semibold" id="message-title">ยังไม่เปิดให้ลงทะเบียน</h1>
+        <p class="text-body-secondary" id="message-text">ระบบลงทะเบียนกำลังเตรียมเปิดให้บริการค่ะ</p>
+        <button type="button" class="btn btn-line btn-pill btn-lg w-100 mt-3" id="close-button" hidden>กลับไปที่ LINE</button>
+    </section>
+
+    {% if ready %}
+    <form id="register-form" novalidate hidden>
+        <h1 class="h3 fw-semibold mb-1">ลงทะเบียน</h1>
+        <p class="text-body-secondary" id="step-label" aria-live="polite"></p>
+        <div class="progress tchi-progress mb-4" role="presentation"><div class="progress-bar" id="step-bar"></div></div>
+
+        <fieldset data-step="ข้อมูลส่วนตัว">
+            {{ select_field("prefix", "คำนำหน้า", content.PREFIXES) }}
+            {{ text_field("first_name", "ชื่อ", autocomplete="given-name") }}
+            {{ text_field("last_name", "นามสกุล", autocomplete="family-name") }}
+            <div class="mb-3" role="radiogroup" aria-labelledby="sex-label">
+                <div class="form-label" id="sex-label">เพศ (ตามสรีระ)</div>
+                <div class="row g-2">
+                    <div class="col"><input type="radio" class="btn-check" name="sex" id="sex-male" value="male" required><label class="btn btn-outline-primary btn-pill w-100" for="sex-male">ชาย</label></div>
+                    <div class="col"><input type="radio" class="btn-check" name="sex" id="sex-female" value="female"><label class="btn btn-outline-primary btn-pill w-100" for="sex-female">หญิง</label></div>
+                </div>
+                <div class="tchi-field-error" id="sex-error"></div>
+            </div>
+            {{ text_field("citizen_id", "เลขบัตรประชาชน", inputmode="numeric", maxlength=17, hint="ตัวเลข 13 หลัก ระบบเข้ารหัสเลขนี้ก่อนบันทึก") }}
+            <div class="mb-3" role="group" aria-labelledby="birth-label">
+                <div class="form-label" id="birth-label">วันเกิด</div>
+                <div class="row g-2">
+                    <div class="col-3"><select class="form-select form-select-lg" id="birth_day" required aria-label="วันที่"><option value="">วัน</option>{% for d in range(1, 32) %}<option>{{ d }}</option>{% endfor %}</select></div>
+                    <div class="col-5"><select class="form-select form-select-lg" id="birth_month" required aria-label="เดือน"><option value="">เดือน</option>{% for m in ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."] %}<option value="{{ loop.index }}">{{ m }}</option>{% endfor %}</select></div>
+                    <div class="col-4"><select class="form-select form-select-lg" id="birth_year" required aria-label="ปี พ.ศ."><option value="">พ.ศ.</option>{% for y in range(this_year, this_year - 121, -1) %}<option value="{{ y }}">{{ y + 543 }}</option>{% endfor %}</select></div>
+                </div>
+                <div class="tchi-field-error" id="birth_date-error"></div>
+            </div>
+        </fieldset>
+
+        <fieldset data-step="ติดต่อและร่างกาย" hidden>
+            {{ text_field("phone", "เบอร์โทรศัพท์", type="tel", inputmode="tel", maxlength=15, autocomplete="tel-national") }}
+            {{ text_field("email", "อีเมล", type="email", inputmode="email", maxlength=255, required=false, autocomplete="email") }}
+            {{ text_field("province", "จังหวัดที่อยู่ปัจจุบัน") }}
+            <div class="row g-2">
+                <div class="col">{{ text_field("weight_kg", "น้ำหนัก (กก.)", inputmode="decimal", maxlength=5) }}</div>
+                <div class="col">{{ text_field("height_cm", "ส่วนสูง (ซม.)", inputmode="decimal", maxlength=5) }}</div>
+            </div>
+        </fieldset>
+
+        <fieldset data-step="สุขภาพเบื้องต้น" hidden>
+            <p class="text-body-secondary">ถ้าไม่มี เว้นว่างไว้ได้เลยค่ะ</p>
+            {{ health_field("chronic_diseases", "โรคประจำตัว", "เช่น เบาหวาน ความดัน") }}
+            {{ health_field("medications", "ยาและอาหารเสริมที่ใช้อยู่", "เช่น ยาลดความดัน วิตามินซี") }}
+            {{ health_field("drug_allergies", "แพ้ยา", "เช่น เพนิซิลลิน") }}
+            {{ health_field("food_allergies", "แพ้อาหาร", "เช่น อาหารทะเล ถั่ว") }}
+            {{ select_field("smoking", "สูบบุหรี่", content.SMOKING) }}
+            {{ select_field("drinking", "ดื่มแอลกอฮอล์", content.DRINKING) }}
+            {{ health_field("main_concern", "เรื่องสุขภาพที่อยากให้ช่วยดูแลมากที่สุด", "เช่น นอนไม่หลับ ปวดเข่า") }}
+
+            <div class="tchi-consent mb-3">
+                <h2 class="h6 fw-semibold">ความยินยอมเรื่องข้อมูลส่วนบุคคล</h2>
+                <ul class="small ps-3">{% for p in content.CONSENT_POINTS %}<li>{{ p }}</li>{% endfor %}</ul>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="consent" name="consent" required aria-describedby="consent-error">
+                    <label class="form-check-label" for="consent">ฉันอ่านแล้ว และยินยอมให้ใช้ข้อมูลตามนี้</label>
+                    <div class="invalid-feedback" id="consent-error"></div>
+                </div>
+            </div>
+        </fieldset>
+
+        <div class="alert alert-danger" id="form-error" role="alert" hidden></div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="button" class="btn btn-outline-dark btn-pill btn-lg" id="back-button" hidden>ย้อนกลับ</button>
+            <button type="submit" class="btn btn-tchi-dark btn-pill btn-lg flex-grow-1" id="next-button">ถัดไป</button>
+        </div>
+    </form>
+    {% endif %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% if ready %}
+{# LIFF SDK ต้องโหลดจากโดเมน LINE — ข้อยกเว้นเดียวของ No CDN (CSP เปิดให้เฉพาะหน้านี้) #}
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script src="{{ url_for('static', path='js/register.js').path }}"></script>
+{% endif %}
+{% endblock %}

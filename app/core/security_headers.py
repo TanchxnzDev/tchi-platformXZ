@@ -24,6 +24,13 @@ CSP = "; ".join(
     ]
 )
 
+# หน้า /register ต้องโหลด LIFF SDK จาก LINE — ข้อยกเว้นเดียวของกติกา No CDN (PLAN.md หัวข้อ 3)
+REGISTER_CSP = CSP.replace(
+    "script-src 'self'", "script-src 'self' https://static.line-scdn.net"
+).replace(
+    "connect-src 'self'", "connect-src 'self' https://api.line.me https://liffsdk.line-scdn.net"
+)
+
 SECURITY_HEADERS = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
@@ -35,9 +42,13 @@ SECURITY_HEADERS = {
 
 async def add_security_headers(request: Request, call_next):
     response = await call_next(request)
+    path = request.url.path
+    is_register = path == "/register" or path.startswith("/register/")
+    if is_register:
+        response.headers["Content-Security-Policy"] = REGISTER_CSP
     for name, value in SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
-    if request.url.path.startswith("/admin"):
-        # หน้าแอดมินมีข้อมูลคนไข้ → ห้ามเบราว์เซอร์/proxy เก็บ cache
+    if is_register or path.startswith("/admin"):
+        # มีข้อมูลคนไข้ → ห้ามเบราว์เซอร์/proxy เก็บ cache
         response.headers["Cache-Control"] = "no-store"
     return response

@@ -122,8 +122,9 @@ def test_follow_creates_account_and_sends_welcome(client, fake_line):
     assert acc.display_name == "คุณทดสอบ"
     assert fake_line.replies[0][0] == "reply-1"
     assert "น้องฟ้า" in fake_line.replies[0][1][0]["text"]
-    [welcome] = messages(client)
-    assert welcome.sender.value == "system"
+    welcome, button = messages(client)
+    assert welcome.sender.value == button.sender.value == "system"
+    assert button.payload["template"]["actions"][0]["uri"] == "https://liff.line.me/1234567890-testtest"
 
 
 def test_text_message_saved_once_even_if_redelivered(client):
@@ -157,4 +158,27 @@ def test_reply_failure_does_not_lose_data(client, fake_line):
     fake_line.fail_reply = True
     post(client, [event("follow", replyToken="r")])
     assert len(accounts(client)) == 1
-    assert len(messages(client)) == 1  # ข้อความต้อนรับยังถูกบันทึกในประวัติ
+    assert len(messages(client)) == 2  # ข้อความต้อนรับยังถูกบันทึกในประวัติ
+
+
+def test_db_failure_asks_line_to_resend(client, fake_line, monkeypatch):
+    """บันทึกไม่ได้ → ต้องไม่ตอบ 200 ไม่งั้น LINE ถือว่าส่งแล้วและข้อความหาย"""
+
+    async def broken(*args):
+        raise RuntimeError("db down")
+
+    msg = event("message", replyToken="r", message={"id": "m-300", "type": "text", "text": "ปวดหัวค่ะ"})
+    with monkeypatch.context() as m:
+        m.setattr("app.line.handlers.save_incoming_message", broken)
+        assert post(client, [event("follow", replyToken="f"), msg]).status_code == 503
+    assert messages(client) == [] and fake_line.replies == []
+
+    assert post(client, [msg]).status_code == 200  # LINE ส่งซ้ำ → ได้ข้อความครบ
+    assert [m.text for m in messages(client)] == ["ปวดหัวค่ะ"]
+
+
+def test_rich_menu_buttons_always_get_an_answer(client, fake_line):
+    post(client, [event("postback", replyToken="r1", postback={"data": "action=register"})])
+    post(client, [event("postback", replyToken="r2", postback={"data": "action=my_result"})])
+    assert fake_line.replies[0][1][0]["type"] == "template"
+    assert "กำลังเตรียม" in fake_line.replies[1][1][0]["text"]

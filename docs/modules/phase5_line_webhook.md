@@ -13,7 +13,7 @@
 |---|---|---|
 | เชื่อม LINE | เขียน client เอง (`app/line/client.py`) ด้วย httpx2 | ใช้แค่ไม่กี่ endpoint; SDK ทางการดึง aiohttp และอื่น ๆ ซึ่งอาจยังไม่มีสำหรับ Python 3.15; อ่านได้ครบในไฟล์เดียว |
 | ลายเซ็น | HMAC-SHA256 + `compare_digest` | **บังคับเสมอ** (ระบบเดิมข้ามการตรวจได้ถ้าไม่ได้ตั้ง secret) — ไม่ตั้ง secret = ตอบ 503 |
-| ตอบ LINE | 200 ทันที แล้วทำงานใน BackgroundTasks | LINE ต้องการคำตอบเร็ว; ทำงานช้า (AI ใน Phase 7) จะไม่ทำให้ webhook timeout |
+| ตอบ LINE | บันทึก DB → 200 → ส่งข้อความตอบใน BackgroundTasks | บันทึกไม่ได้ตอบ 503 ให้ LINE ส่งซ้ำ (แก้ใน Phase 6); งานช้า (AI ใน Phase 7) ไม่ทำให้ webhook timeout |
 | ข้อความซ้ำ | `line_message_id` unique + `ON CONFLICT DO NOTHING` | LINE ส่ง event ซ้ำได้ (redelivery) |
 | สร้างบัญชี | `INSERT ... ON CONFLICT DO NOTHING` แล้วค่อย select | กัน 2 event มาพร้อมกันแล้วสร้างบัญชีซ้ำ |
 | ความผิดพลาด | commit แยกทีละ event; ส่งข้อความไม่สำเร็จก็ยังบันทึก DB | event หนึ่งพังไม่ลากอันอื่น |
@@ -42,6 +42,6 @@
 4. ออกแบบรูปเมนู 2500×1686 แล้วรัน `scripts/setup_rich_menu.py --image <ไฟล์>`
 
 ## จุดที่ต้องระวัง
-- ปุ่ม Rich Menu ส่ง postback (`action=register` ฯลฯ) — ยังไม่มีตัวจัดการ จะเขียนใน Phase 6–8
+- ปุ่ม Rich Menu ส่ง postback (`action=register` ฯลฯ) — `register` ตอบปุ่มเปิดฟอร์มแล้ว (Phase 6) ปุ่มอื่นตอบว่ากำลังเตรียม
 - รูป/วิดีโอที่ส่งมา: ตอนนี้เก็บแค่ metadata ยังไม่ดาวน์โหลดไฟล์ (Phase 7 พร้อมการอ่านรูปด้วย AI)
-- BackgroundTasks: ถ้าแอป restart ระหว่างทำงาน event ที่ค้างอยู่จะหาย — ยอมรับได้ในตอนนี้ (ดู PLAN.md หัวข้อ 6)
+- BackgroundTasks: ถ้าแอป restart ระหว่างทำงาน อาจไม่ได้ส่งข้อความตอบ แต่ข้อความของคนไข้ถูกบันทึกแล้ว

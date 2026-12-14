@@ -1,6 +1,7 @@
 """รับ webhook จาก LINE: POST /line/webhook
 
-ลำดับ: ตรวจลายเซ็น → แปลง JSON → ตอบ 200 ทันที → จัดการ event เบื้องหลัง
+ลำดับ: ตรวจลายเซ็น → แปลง JSON → บันทึกลง DB → ตอบ 200 → ส่งข้อความตอบเบื้องหลัง
+บันทึกไม่สำเร็จ → ตอบ 503 ให้ LINE ส่งซ้ำ (ต้องเปิด "Webhook redelivery" ใน LINE Developers Console)
 """
 
 import logging
@@ -11,7 +12,7 @@ from pydantic import ValidationError
 from app.core.config import get_settings
 from app.line.client import LineClient, get_line_client, verify_signature
 from app.line.events import WebhookBody
-from app.line.handlers import process_events
+from app.line.handlers import respond_events, store_events
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -51,5 +52,9 @@ async def line_webhook(
 
     # ปุ่ม "Verify" ใน LINE Developers Console ส่ง events ว่างมา → ตอบ 200 เฉย ๆ
     if payload.events:
-        background.add_task(process_events, payload.events, line)
+        stored, all_ok = await store_events(payload.events)
+        if not all_ok:
+            # ไม่ตอบข้อความในรอบนี้ เพราะ LINE จะส่งทั้งชุดมาใหม่ (ข้อความที่บันทึกแล้วไม่ถูกบันทึกซ้ำ)
+            raise HTTPException(status_code=503, detail="Temporarily unavailable")
+        background.add_task(respond_events, stored, line)
     return {"status": "ok"}
